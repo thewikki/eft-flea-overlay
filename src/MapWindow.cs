@@ -78,6 +78,8 @@ namespace TarkovOverlay
         internal QuestProgress Quests;
         private bool _showLootLayer;
         private Button _layerLootBtn;
+        private Border _lootLegend;
+        private StackPanel _lootLegendPanel;
         private Button _tabLootBtn;
         private TextBlock _tabLootText;
         private Border _tabLootUnderline;
@@ -858,6 +860,7 @@ namespace TarkovOverlay
             _clippedContentHost.Children.Add(BuildTopLeftChip());
             _clippedContentHost.Children.Add(BuildTopRightLayerRail());
             _clippedContentHost.Children.Add(BuildZoomChip());
+            _clippedContentHost.Children.Add(BuildLootLegend());
 
             // Layer 3: Slim Bottom Dynamic Island Dock + Expandable Drawer Sheet
             _clippedContentHost.Children.Add(BuildBottomDock());
@@ -2218,6 +2221,7 @@ namespace TarkovOverlay
             bool onKeysTab = (_activeBottomTab == "keys");
             bool onLootTab = (_activeBottomTab == "loot");
             bool onExtractsTab = !onTasksTab && !onKeysTab && !onLootTab;
+            RefreshLootLegend();
             if (_layerLootBtn != null) _layerLootBtn.Foreground = _showLootLayer ? LootGoldBrush : TextOffBrush;
             if (_tabLootText != null)
             {
@@ -3576,6 +3580,75 @@ namespace TarkovOverlay
                     Opacity = 0.9,
                     ToolTip = g.Name
                 });
+            }
+        }
+
+        private UIElement BuildLootLegend()
+        {
+            _lootLegendPanel = new StackPanel();
+            _lootLegend = new Border
+            {
+                Background = BgChipBrush,
+                BorderBrush = BorderChipBrush,
+                BorderThickness = new Thickness(1.0),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(9, 4, 9, 5),
+                MaxWidth = 190,
+                VerticalAlignment = VerticalAlignment.Top,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(12, 46, 0, 0),
+                Visibility = Visibility.Collapsed,
+                Child = _lootLegendPanel
+            };
+            return _lootLegend;
+        }
+
+        // One row per colour, because several kinds share one
+        private void RefreshLootLegend()
+        {
+            if (_lootLegend == null) return;
+            _lootLegendPanel.Children.Clear();
+            List<SolidColorBrush> colors = new List<SolidColorBrush>();
+            List<string> names = new List<string>();
+            if (_showLootLayer && _activeMap != null)
+            {
+                foreach (MapLootGroup g in _activeMap.Loot)
+                {
+                    if (!_state.LootTypes.Contains(g.Name)) continue;
+                    SolidColorBrush color = LootBrush(g.Name);
+                    int i = colors.IndexOf(color);
+                    if (i < 0)
+                    {
+                        colors.Add(color);
+                        names.Add(g.Name);
+                    }
+                    else names[i] += ", " + g.Name.ToLowerInvariant();
+                }
+            }
+            _lootLegend.Visibility = colors.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (colors.Count == 0) return;
+
+            Button toggle = CreateInlineTextButton(_state.LootLegendHidden ? "Legend ▸" : "Legend ▾", 10, FontWeights.SemiBold);
+            toggle.Foreground = TextSecondaryBrush;
+            toggle.HorizontalAlignment = HorizontalAlignment.Left;
+            toggle.ToolTip = _state.LootLegendHidden ? "Show what the loot colors mean" : "Hide the legend";
+            toggle.Click += delegate
+            {
+                _state.LootLegendHidden = !_state.LootLegendHidden;
+                StateStore.Save(_state);
+                RefreshLootLegend();
+            };
+            _lootLegendPanel.Children.Add(toggle);
+            if (_state.LootLegendHidden) return;
+
+            for (int i = 0; i < colors.Count; i++)
+            {
+                DockPanel row = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
+                Ellipse dot = new Ellipse { Width = 8, Height = 8, Fill = colors[i], Margin = new Thickness(1, 3, 7, 0), VerticalAlignment = VerticalAlignment.Top };
+                DockPanel.SetDock(dot, Dock.Left);
+                row.Children.Add(dot);
+                row.Children.Add(new TextBlock { Text = names[i], FontSize = 10, Foreground = TextPrimaryBrush, TextWrapping = TextWrapping.Wrap });
+                _lootLegendPanel.Children.Add(row);
             }
         }
 

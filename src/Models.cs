@@ -159,6 +159,7 @@ namespace TarkovOverlay
         public bool HoverPricesEnabled { get; set; } // Off by default: the map is the main feature
         public List<string> PinnedTasks { get; set; }
         public List<string> RecentSearches { get; set; }
+        public bool LootLegendHidden { get; set; }
         public List<string> LootTypes { get; set; } // Container kinds shown by the loot layer
 
         public OverlayState()

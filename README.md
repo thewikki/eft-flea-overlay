@@ -41,11 +41,11 @@ The overlay reads started, finished and failed quests from Tarkov's own log file
 
 ## Loot
 
-`Loot` marks where containers can be. Open the drawer and choose `Loot` to pick the kinds: safes, weapon boxes, caches, PC blocks and so on. These are fixed places from tarkov.dev, not what is inside them.
+`Loot` marks where containers can be. Open the drawer and choose `Loot` to pick the kinds: safes, weapon boxes, caches, PC blocks and so on. These are fixed places from tarkov.dev, not what is inside them. While loot is shown, a legend at the top left explains the colors; click `Legend` to fold it away or bring it back.
 
 ## This raid's extracts
 
-When the countdown before a raid starts, the overlay looks at the right side of the game screen about once a second, for up to 50 seconds, until it has read Tarkov's extract list. It works with the price checker off. The map then shows only those extracts (`This raid`; `PMC`, `Scav` and `All` bring the others back). If the list was missed, press `O` in game to show it and take a Tarkov screenshot while it is visible. Matching uses English names. Extracts that Tarkov lists in red are marked `HOSTILE TO YOU`.
+When the countdown before a raid starts, the overlay looks at the right side of the game screen about once a second, for up to 50 seconds, until it has read Tarkov's extract list. It works with the price checker off. The map then shows only those extracts (`This raid`; `PMC`, `Scav` and `All` bring the others back). If the list was missed, press `O` in game to show it and take a Tarkov screenshot while it is visible. Matching uses English names. Extracts that Tarkov lists in red (such as "Hostile to UN Force") are marked `HOSTILE TO YOU`. This is what the list said when it was read; if it changes during the raid, press `O` and take a screenshot again.
 
 Under each extract is what it needs: a key, a flare, money, a switch, no backpack. These notes come from the Escape from Tarkov wiki and can be out of date after a patch. Pick an extract to see its switches (blue `⚡`). Orange diamonds are transits to other maps.
 
