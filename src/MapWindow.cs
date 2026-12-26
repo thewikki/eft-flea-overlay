@@ -78,8 +78,12 @@ namespace TarkovOverlay
         internal QuestProgress Quests;
         private bool _showLootLayer;
         private Button _layerLootBtn;
-        private Border _lootLegend;
-        private StackPanel _lootLegendPanel;
+        private Border _legend;
+        private StackPanel _legendPanel;
+        private bool _showUnLayer;
+        private Button _layerUnBtn;
+        private static readonly SolidColorBrush UnBlueBrush = BrushFromHex("#FF1E7BE0");
+        private static readonly string[] UnKinds = { "response", "soldier", "sniper", "security" };
         private Button _tabLootBtn;
         private TextBlock _tabLootText;
         private Border _tabLootUnderline;
@@ -860,7 +864,7 @@ namespace TarkovOverlay
             _clippedContentHost.Children.Add(BuildTopLeftChip());
             _clippedContentHost.Children.Add(BuildTopRightLayerRail());
             _clippedContentHost.Children.Add(BuildZoomChip());
-            _clippedContentHost.Children.Add(BuildLootLegend());
+            _clippedContentHost.Children.Add(BuildLegend());
 
             // Layer 3: Slim Bottom Dynamic Island Dock + Expandable Drawer Sheet
             _clippedContentHost.Children.Add(BuildBottomDock());
@@ -1214,7 +1218,7 @@ namespace TarkovOverlay
             };
             sp.Children.Add(_layerTasksBtn);
 
-            sp.Children.Add(CreateVerticalHairline(5));
+            sp.Children.Add(CreateVerticalHairline(3));
 
             _layerBossesBtn = CreateInlineTextButton("Boss", 10, FontWeights.SemiBold);
             _layerBossesBtn.ToolTip = "Toggle Boss spawn zones";
@@ -1226,7 +1230,7 @@ namespace TarkovOverlay
             };
             sp.Children.Add(_layerBossesBtn);
 
-            sp.Children.Add(CreateVerticalHairline(5));
+            sp.Children.Add(CreateVerticalHairline(3));
 
             _layerHazardsBtn = CreateInlineTextButton("Mines", 10, FontWeights.SemiBold);
             _layerHazardsBtn.ToolTip = "Toggle Minefield & Sniper border hazards";
@@ -1238,7 +1242,19 @@ namespace TarkovOverlay
             };
             sp.Children.Add(_layerHazardsBtn);
 
-            FrameworkElement keysDivider = CreateVerticalHairline(5);
+            sp.Children.Add(CreateVerticalHairline(3));
+
+            _layerUnBtn = CreateInlineTextButton("UN", 10, FontWeights.SemiBold);
+            _layerUnBtn.ToolTip = "Show where UN soldiers can appear (PvP season only)";
+            _layerUnBtn.Click += delegate
+            {
+                _showUnLayer = !_showUnLayer;
+                UpdateControlsAppearance();
+                RedrawMapCanvas();
+            };
+            sp.Children.Add(_layerUnBtn);
+
+            FrameworkElement keysDivider = CreateVerticalHairline(3);
             sp.Children.Add(keysDivider);
 
             _layerKeysBtn = CreateInlineTextButton("Keys", 10, FontWeights.SemiBold);
@@ -1251,7 +1267,7 @@ namespace TarkovOverlay
             };
             sp.Children.Add(_layerKeysBtn);
 
-            FrameworkElement lootDivider = CreateVerticalHairline(5);
+            FrameworkElement lootDivider = CreateVerticalHairline(3);
             sp.Children.Add(lootDivider);
             _layerLootBtn = CreateInlineTextButton("Loot", 10, FontWeights.SemiBold);
             _layerLootBtn.ToolTip = "Show loot containers. Choose the kinds in the Loot tab of the bottom drawer";
@@ -1266,7 +1282,7 @@ namespace TarkovOverlay
                     drawnWidth < 915 ? Visibility.Collapsed : Visibility.Visible;
             };
 
-            sp.Children.Add(CreateVerticalHairline(5));
+            sp.Children.Add(CreateVerticalHairline(3));
 
             Button minimizeBtn = CreateInlineTextButton("–", 12, FontWeights.Bold);
             minimizeBtn.Foreground = TextSecondaryBrush;
@@ -1275,7 +1291,7 @@ namespace TarkovOverlay
             minimizeBtn.Click += delegate { WindowState = WindowState.Minimized; };
             sp.Children.Add(minimizeBtn);
 
-            sp.Children.Add(CreateVerticalHairline(5));
+            sp.Children.Add(CreateVerticalHairline(3));
 
             Button hideBtn = CreateInlineTextButton("×", 12, FontWeights.Bold);
             hideBtn.Foreground = TextSecondaryBrush;
@@ -2221,7 +2237,8 @@ namespace TarkovOverlay
             bool onKeysTab = (_activeBottomTab == "keys");
             bool onLootTab = (_activeBottomTab == "loot");
             bool onExtractsTab = !onTasksTab && !onKeysTab && !onLootTab;
-            RefreshLootLegend();
+            RefreshLegend();
+            if (_layerUnBtn != null) _layerUnBtn.Foreground = _showUnLayer ? AppleBlueBrush : TextOffBrush;
             if (_layerLootBtn != null) _layerLootBtn.Foreground = _showLootLayer ? LootGoldBrush : TextOffBrush;
             if (_tabLootText != null)
             {
@@ -3049,6 +3066,7 @@ namespace TarkovOverlay
 
             // 5. Loot, then extracts so that their names stay readable
             DrawLoot(toCanvas, cw, ch);
+            DrawUnSpawns(toCanvas, cw, ch);
             List<MapExtractPoint> visibleExtracts = GetFilteredExtracts();
             HashSet<string> labeledNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -3583,10 +3601,10 @@ namespace TarkovOverlay
             }
         }
 
-        private UIElement BuildLootLegend()
+        private UIElement BuildLegend()
         {
-            _lootLegendPanel = new StackPanel();
-            _lootLegend = new Border
+            _legendPanel = new StackPanel();
+            _legend = new Border
             {
                 Background = BgChipBrush,
                 BorderBrush = BorderChipBrush,
@@ -3598,16 +3616,16 @@ namespace TarkovOverlay
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(12, 46, 0, 0),
                 Visibility = Visibility.Collapsed,
-                Child = _lootLegendPanel
+                Child = _legendPanel
             };
-            return _lootLegend;
+            return _legend;
         }
 
         // One row per colour, because several kinds share one
-        private void RefreshLootLegend()
+        private void RefreshLegend()
         {
-            if (_lootLegend == null) return;
-            _lootLegendPanel.Children.Clear();
+            if (_legend == null) return;
+            _legendPanel.Children.Clear();
             List<SolidColorBrush> colors = new List<SolidColorBrush>();
             List<string> names = new List<string>();
             if (_showLootLayer && _activeMap != null)
@@ -3625,30 +3643,103 @@ namespace TarkovOverlay
                     else names[i] += ", " + g.Name.ToLowerInvariant();
                 }
             }
-            _lootLegend.Visibility = colors.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (colors.Count == 0) return;
+            bool un = _showUnLayer && _activeMap != null;
+            _legend.Visibility = colors.Count > 0 || un ? Visibility.Visible : Visibility.Collapsed;
+            if (colors.Count == 0 && !un) return;
 
             Button toggle = CreateInlineTextButton(_state.LootLegendHidden ? "Legend ▸" : "Legend ▾", 10, FontWeights.SemiBold);
             toggle.Foreground = TextSecondaryBrush;
             toggle.HorizontalAlignment = HorizontalAlignment.Left;
-            toggle.ToolTip = _state.LootLegendHidden ? "Show what the loot colors mean" : "Hide the legend";
+            toggle.ToolTip = _state.LootLegendHidden ? "Show what the marks mean" : "Hide the legend";
             toggle.Click += delegate
             {
                 _state.LootLegendHidden = !_state.LootLegendHidden;
                 StateStore.Save(_state);
-                RefreshLootLegend();
+                RefreshLegend();
             };
-            _lootLegendPanel.Children.Add(toggle);
+            _legendPanel.Children.Add(toggle);
             if (_state.LootLegendHidden) return;
 
             for (int i = 0; i < colors.Count; i++)
             {
-                DockPanel row = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
-                Ellipse dot = new Ellipse { Width = 8, Height = 8, Fill = colors[i], Margin = new Thickness(1, 3, 7, 0), VerticalAlignment = VerticalAlignment.Top };
-                DockPanel.SetDock(dot, Dock.Left);
-                row.Children.Add(dot);
-                row.Children.Add(new TextBlock { Text = names[i], FontSize = 10, Foreground = TextPrimaryBrush, TextWrapping = TextWrapping.Wrap });
-                _lootLegendPanel.Children.Add(row);
+                AddLegendRow(new Ellipse { Width = 8, Height = 8, Fill = colors[i], Margin = new Thickness(1, 3, 7, 0) }, names[i]);
+            }
+            if (!un) return;
+            foreach (string kind in UnKinds)
+            {
+                if (!_activeMap.UnSpawns.Exists(delegate(MapUnSpawn s) { return s.Kind == kind; })) continue;
+                AddLegendRow(CreateUnMark(kind, new List<Point> { new Point(5, 7) }, 4), UnKindName(kind));
+            }
+            if (_activeMap.UnSpawns.Count == 0) AddLegendRow(null, "No UN spawns known here");
+        }
+
+        private void AddLegendRow(FrameworkElement mark, string text)
+        {
+            DockPanel row = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
+            if (mark != null)
+            {
+                mark.VerticalAlignment = VerticalAlignment.Top;
+                if (mark is System.Windows.Shapes.Path) mark.Width = 16;
+                DockPanel.SetDock(mark, Dock.Left);
+                row.Children.Add(mark);
+            }
+            row.Children.Add(new TextBlock { Text = text, FontSize = 10, Foreground = TextPrimaryBrush, TextWrapping = TextWrapping.Wrap });
+            _legendPanel.Children.Add(row);
+        }
+
+        // ==================== UN SPAWNS ====================
+
+        private static string UnKindName(string kind)
+        {
+            switch (kind)
+            {
+                case "response": return "UN response team";
+                case "sniper": return "UN sniper";
+                case "security": return "UN security";
+                default: return "UN soldier";
+            }
+        }
+
+        // White with a blue edge, so they stand apart from loot; the shape tells the kind
+        private static System.Windows.Shapes.Path CreateUnMark(string kind, List<Point> places, double r)
+        {
+            double[] shape;
+            switch (kind)
+            {
+                case "response": shape = new double[] { 0, -1.2, 1.15, 0.9, -1.15, 0.9 }; break;
+                case "sniper": shape = new double[] { -0.4, -1.2, 0.4, -1.2, 0.4, -0.4, 1.2, -0.4, 1.2, 0.4, 0.4, 0.4, 0.4, 1.2, -0.4, 1.2, -0.4, 0.4, -1.2, 0.4, -1.2, -0.4, -0.4, -0.4 }; break;
+                case "security": shape = new double[] { -1, -1.1, 1, -1.1, 1, 0.3, 0, 1.3, -1, 0.3 }; break;
+                default: shape = new double[] { -0.95, -0.95, 0.95, -0.95, 0.95, 0.95, -0.95, 0.95 }; break;
+            }
+            StreamGeometry geo = new StreamGeometry { FillRule = FillRule.Nonzero };
+            using (StreamGeometryContext c = geo.Open())
+            {
+                foreach (Point p in places)
+                {
+                    c.BeginFigure(new Point(p.X + shape[0] * r, p.Y + shape[1] * r), true, true);
+                    for (int i = 2; i < shape.Length; i += 2) c.LineTo(new Point(p.X + shape[i] * r, p.Y + shape[i + 1] * r), true, true);
+                }
+            }
+            geo.Freeze();
+            return new System.Windows.Shapes.Path { Data = geo, Fill = Brushes.White, Stroke = UnBlueBrush, StrokeThickness = 1.6 };
+        }
+
+        private void DrawUnSpawns(Func<double, double, Point> toCanvas, double cw, double ch)
+        {
+            if (!_showUnLayer) return;
+            foreach (string kind in UnKinds)
+            {
+                List<Point> places = new List<Point>();
+                foreach (MapUnSpawn s in _activeMap.UnSpawns)
+                {
+                    if (s.Kind != kind) continue;
+                    Point p = toCanvas(s.X, s.Z);
+                    if (p.X > -10 && p.X < cw + 10 && p.Y > -10 && p.Y < ch + 10) places.Add(p);
+                }
+                if (places.Count == 0) continue;
+                System.Windows.Shapes.Path mark = CreateUnMark(kind, places, _zoom >= 3 ? 6 : 4.5);
+                mark.ToolTip = UnKindName(kind) + " can appear here (PvP season)" + (_activeMap.NormalizedName == "ground-zero" ? ", level 21+ only" : "");
+                _mapCanvas.Children.Add(mark);
             }
         }
 

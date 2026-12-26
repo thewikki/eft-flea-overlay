@@ -31,7 +31,7 @@ Install the .NET 10 SDK, then run `build.ps1` to produce `TarkovOverlay.exe`. Th
 
 ## Map layers
 
-`★ Tasks`, `Boss`, `Keys` and `Loot` start hidden; click them to show them (`Keys` and `Loot` need a window at least about 915 wide, or use the drawer). After a raid screenshot, possible PMC spawns 35-180 m away turn orange and the title shows the nearest one. These are fixed spawn points, not live players.
+`★ Tasks`, `Boss`, `UN`, `Keys` and `Loot` start hidden; click them to show them (`Keys` and `Loot` need a window at least about 915 wide, or use the drawer). After a raid screenshot, possible PMC spawns 35-180 m away turn orange and the title shows the nearest one. These are fixed spawn points, not live players.
 
 Labyrinth, Terminal and Icebreaker are included. tarkov.dev has no extracts or containers for Terminal yet, and Icebreaker shows only its lowest deck. The first time a map opens, its picture is downloaded, which can take up to a minute.
 
@@ -39,9 +39,13 @@ Labyrinth, Terminal and Icebreaker are included. tarkov.dev has no extracts or c
 
 The overlay reads started, finished and failed quests from Tarkov's own log files, so finished quests drop out of `To do` and active ones come first. Only quests in the logs still on your PC are known; when a quest is active, the ones it needs count as finished. PvP, PvE and PvP season characters are kept apart, and the character you played last is used. Click `○` beside a task to change it by hand (`○` open, `◐` active, `✓` finished). `Reset` (click twice) forgets the progress of this character. A new quest that tarkov.dev does not list yet cannot be shown.
 
+## UN spawns
+
+`UN` marks where UN soldiers can appear in a PvP season raid: squares are soldiers, triangles the response team, crosses snipers and shields security. These are fixed places from tarkov.dev, not where they are in your raid, and it gives no chances for them. On Ground Zero they are for level 21+ only. UN supply caches are not in the data.
+
 ## Loot
 
-`Loot` marks where containers can be. Open the drawer and choose `Loot` to pick the kinds: safes, weapon boxes, caches, PC blocks and so on. These are fixed places from tarkov.dev, not what is inside them. While loot is shown, a legend at the top left explains the colors; click `Legend` to fold it away or bring it back.
+`Loot` marks where containers can be. Open the drawer and choose `Loot` to pick the kinds: safes, weapon boxes, caches, PC blocks and so on. These are fixed places from tarkov.dev, not what is inside them. While loot or UN spawns are shown, a legend at the top left explains the marks; click `Legend` to fold it away or bring it back.
 
 ## This raid's extracts
 

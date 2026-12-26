@@ -61,6 +61,13 @@ namespace TarkovOverlay
         public double Z { get; set; }
     }
 
+    public class MapUnSpawn
+    {
+        public string Kind { get; set; } // "soldier", "response", "sniper" or "security"
+        public double X { get; set; }
+        public double Z { get; set; }
+    }
+
     public class MapHazardZone
     {
         public string HazardType { get; set; } // "minefield", "sniper"
@@ -155,6 +162,7 @@ namespace TarkovOverlay
         public double CoordinateRotationDeg { get; set; }
         public List<MapExtractPoint> Extracts { get; set; }
         public List<MapSpawnPoint> PmcSpawns { get; set; }
+        public List<MapUnSpawn> UnSpawns { get; set; }
         public List<MapHazardZone> Hazards { get; set; }
         public List<MapBossZone> BossZones { get; set; }
         public List<MapTaskSpot> Tasks { get; set; }
@@ -167,6 +175,7 @@ namespace TarkovOverlay
         {
             Extracts = new List<MapExtractPoint>();
             PmcSpawns = new List<MapSpawnPoint>();
+            UnSpawns = new List<MapUnSpawn>();
             Hazards = new List<MapHazardZone>();
             BossZones = new List<MapBossZone>();
             Tasks = new List<MapTaskSpot>();
@@ -332,6 +341,8 @@ namespace TarkovOverlay
                         }
                     }
 
+                    AddUnSpawns(md, m);
+
                     // 2. PMC Spawns
                     if (m.ContainsKey("spawns") && m["spawns"] is ArrayList)
                     {
@@ -478,6 +489,8 @@ namespace TarkovOverlay
                     if (m == null) continue;
                     string norm = GetString(m, "normalizedName");
                     string id = GetString(m, "id");
+                    // UN soldiers appear only on the level 21+ version of Ground Zero
+                    if (string.Equals(norm, "ground-zero-21", StringComparison.OrdinalIgnoreCase) && mapByNorm.ContainsKey("ground-zero")) AddUnSpawns(mapByNorm["ground-zero"], m);
                     if (string.IsNullOrEmpty(id) || mapById.ContainsKey(id)) continue;
                     if (string.Equals(norm, "ground-zero-21", StringComparison.OrdinalIgnoreCase) && mapByNorm.ContainsKey("ground-zero"))
                         mapById[id] = mapByNorm["ground-zero"];
@@ -521,6 +534,30 @@ namespace TarkovOverlay
                 }
                 return result;
             });
+        }
+
+        // UN soldiers of the PvP season; one place can be used by more than one kind
+        private static void AddUnSpawns(TarkovMapData md, Dictionary<string, object> map)
+        {
+            foreach (object raw in GetList(map, "spawns"))
+            {
+                Dictionary<string, object> sp = raw as Dictionary<string, object>;
+                Dictionary<string, object> pos = sp != null && sp.ContainsKey("position") ? sp["position"] as Dictionary<string, object> : null;
+                if (pos == null) continue;
+                foreach (object c in GetList(sp, "categories"))
+                {
+                    string kind;
+                    switch (Convert.ToString(c).ToLowerInvariant())
+                    {
+                        case "season02untar": kind = "soldier"; break;
+                        case "season02untarqrf": kind = "response"; break;
+                        case "season02untarsniper": kind = "sniper"; break;
+                        case "season02untarsecurity": kind = "security"; break;
+                        default: continue;
+                    }
+                    md.UnSpawns.Add(new MapUnSpawn { Kind = kind, X = GetDouble(pos, "x"), Z = GetDouble(pos, "z") });
+                }
+            }
         }
 
         private static void AddSwitchesAndTransits(TarkovMapData md, Dictionary<string, object> map, Dictionary<string, string> en)
