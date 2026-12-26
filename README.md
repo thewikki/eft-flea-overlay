@@ -31,17 +31,29 @@ Install the .NET 10 SDK, then run `build.ps1` to produce `TarkovOverlay.exe`. Th
 
 ## Map layers
 
-`★ Tasks` and `Boss` start hidden; click them to show them. After a raid screenshot, possible PMC spawns 35-180 m away turn orange and the title shows the nearest one. These are fixed spawn points, not live players.
+`★ Tasks`, `Boss`, `Keys` and `Loot` start hidden; click them to show them (`Keys` and `Loot` need a window at least about 915 wide, or use the drawer). After a raid screenshot, possible PMC spawns 35-180 m away turn orange and the title shows the nearest one. These are fixed spawn points, not live players.
+
+Labyrinth, Terminal and Icebreaker are included. tarkov.dev has no extracts or containers for Terminal yet, and Icebreaker shows only its lowest deck. The first time a map opens, its picture is downloaded, which can take up to a minute.
+
+## Tasks and quest progress
+
+The overlay reads started, finished and failed quests from Tarkov's own log files, so finished quests drop out of `To do` and active ones come first. Only quests in the logs still on your PC are known; when a quest is active, the ones it needs count as finished. PvP, PvE and PvP season characters are kept apart, and the character you played last is used. Click `○` beside a task to change it by hand (`○` open, `◐` active, `✓` finished). `Reset` (click twice) forgets the progress of this character. A new quest that tarkov.dev does not list yet cannot be shown.
+
+## Loot
+
+`Loot` marks where containers can be. Open the drawer and choose `Loot` to pick the kinds: safes, weapon boxes, caches, PC blocks and so on. These are fixed places from tarkov.dev, not what is inside them.
 
 ## This raid's extracts
 
-When the countdown before a raid starts, the overlay looks at the right side of the game screen about once a second, for up to 50 seconds, until it has read Tarkov's extract list. It works with the price checker off. The map then shows only those extracts (`This raid`; `PMC`, `Scav` and `All` bring the others back). If the list was missed, press `O` in game to show it and take a Tarkov screenshot while it is visible. Matching uses English names.
+When the countdown before a raid starts, the overlay looks at the right side of the game screen about once a second, for up to 50 seconds, until it has read Tarkov's extract list. It works with the price checker off. The map then shows only those extracts (`This raid`; `PMC`, `Scav` and `All` bring the others back). If the list was missed, press `O` in game to show it and take a Tarkov screenshot while it is visible. Matching uses English names. Extracts that Tarkov lists in red are marked `HOSTILE TO YOU`.
 
-After a raid screenshot, a dotted green line leads from you to the closest extract shown. Pick another extract or a task for a route to that one.
+Under each extract is what it needs: a key, a flare, money, a switch, no backpack. These notes come from the Escape from Tarkov wiki and can be out of date after a patch. Pick an extract to see its switches (blue `⚡`). Orange diamonds are transits to other maps.
+
+After a raid screenshot, a dotted green line leads from you to the closest extract shown that is not hostile. Pick another extract or a task for a route to that one.
 
 ## Keys
 
-Open the drawer at the bottom of the map and choose `Keys` for every key used on that map: the room or building it opens, how far away it is after a raid screenshot, and the quests that use it. `Quest` means the quest needs the door it opens; `Find or hand in` means it wants the key itself. The app does not know which quests you have finished. Click a key to zoom to its door, and right-click the bottom left of the dock to clear it. The `Keys` button at the top right marks all locks on the map (purple = quest key).
+Open the drawer at the bottom of the map and choose `Keys` for every key used on that map: the room or building it opens, how far away it is after a raid screenshot, and the quests that use it. `Quest` means the quest needs the door it opens; `Find or hand in` means it wants the key itself. Finished quests are left out. Click a key to zoom to its door, and right-click the bottom left of the dock to clear it. The `Keys` button at the top right marks all locks on the map (purple = quest key).
 
 ## Screenshots
 

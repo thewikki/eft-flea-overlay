@@ -18,10 +18,38 @@ namespace TarkovOverlay
     public class MapExtractPoint
     {
         public string Name { get; set; }
-        public string Faction { get; set; } // "pmc", "scav", "shared"
+        public string Faction { get; set; } // "pmc", "scav", "shared" or "transit"
         public double X { get; set; }
         public double Y { get; set; }
         public double Z { get; set; }
+        public string Note { get; set; } // What it needs; empty when it is simply open
+        public List<MapSwitch> Switches { get; set; }
+
+        public MapExtractPoint()
+        {
+            Note = "";
+            Switches = new List<MapSwitch>();
+        }
+    }
+
+    public class MapSwitch
+    {
+        public string Name { get; set; }
+        public double X { get; set; }
+        public double Y { get; set; }
+        public double Z { get; set; }
+    }
+
+    // All containers of one kind on a map
+    public class MapLootGroup
+    {
+        public string Name { get; set; }
+        public List<WorldPoint2D> Points { get; set; }
+
+        public MapLootGroup()
+        {
+            Points = new List<WorldPoint2D>();
+        }
     }
 
     public class MapSpawnPoint
@@ -57,6 +85,7 @@ namespace TarkovOverlay
 
     public class MapTaskSpot
     {
+        public string QuestId { get; set; }
         public string TaskName { get; set; }
         public string ObjectiveText { get; set; }
         public string QuestItemName { get; set; }
@@ -92,14 +121,14 @@ namespace TarkovOverlay
         public string ShortName { get; set; }
         public string Description { get; set; } // Says which room or building it opens
         public List<MapLock> Locks { get; set; }
-        public List<string> OpensForQuests { get; set; }  // Quests that need the door it opens
-        public List<string> HandInQuests { get; set; }    // Quests that only want the key itself
+        public List<QuestInfo> OpensForQuests { get; set; }  // Quests that need the door it opens
+        public List<QuestInfo> HandInQuests { get; set; }    // Quests that only want the key itself
 
         public MapKey()
         {
             Locks = new List<MapLock>();
-            OpensForQuests = new List<string>();
-            HandInQuests = new List<string>();
+            OpensForQuests = new List<QuestInfo>();
+            HandInQuests = new List<QuestInfo>();
         }
 
         public bool IsQuestKey
@@ -107,15 +136,14 @@ namespace TarkovOverlay
             get { return OpensForQuests.Count > 0 || HandInQuests.Count > 0; }
         }
 
-        public string QuestText
+        public string QuestText(Func<QuestInfo, bool> include)
         {
-            get
-            {
-                List<string> parts = new List<string>();
-                if (OpensForQuests.Count > 0) parts.Add("Quest: " + string.Join(", ", OpensForQuests));
-                if (HandInQuests.Count > 0) parts.Add("Find or hand in for: " + string.Join(", ", HandInQuests));
-                return string.Join(" · ", parts);
-            }
+            List<string> opens = new List<string>(), handIn = new List<string>(), parts = new List<string>();
+            foreach (QuestInfo q in OpensForQuests) if (include(q)) opens.Add(q.Name);
+            foreach (QuestInfo q in HandInQuests) if (include(q)) handIn.Add(q.Name);
+            if (opens.Count > 0) parts.Add("Quest: " + string.Join(", ", opens));
+            if (handIn.Count > 0) parts.Add("Find or hand in for: " + string.Join(", ", handIn));
+            return string.Join(" · ", parts);
         }
     }
 
@@ -131,6 +159,9 @@ namespace TarkovOverlay
         public List<MapBossZone> BossZones { get; set; }
         public List<MapTaskSpot> Tasks { get; set; }
         public List<MapKey> Keys { get; set; }
+        public List<MapExtractPoint> Transits { get; set; }
+        public List<MapLootGroup> Loot { get; set; }
+        public Dictionary<string, QuestInfo> Quests { get; set; } // Every quest in the game, shared by all maps
 
         public TarkovMapData()
         {
@@ -140,6 +171,9 @@ namespace TarkovOverlay
             BossZones = new List<MapBossZone>();
             Tasks = new List<MapTaskSpot>();
             Keys = new List<MapKey>();
+            Transits = new List<MapExtractPoint>();
+            Loot = new List<MapLootGroup>();
+            Quests = new Dictionary<string, QuestInfo>();
         }
 
         // Convert raw Unity world (X, Z) into North-Up 2D map coordinates (eastX, northY)
@@ -171,7 +205,8 @@ namespace TarkovOverlay
         private static readonly HashSet<string> MainMapNormalizedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "customs", "woods", "shoreline", "interchange", "reserve",
-            "streets-of-tarkov", "lighthouse", "factory", "ground-zero", "the-lab"
+            "streets-of-tarkov", "lighthouse", "factory", "ground-zero", "the-lab",
+            "the-labyrinth", "terminal", "icebreaker"
         };
 
         private static readonly Dictionary<string, string> BossFriendlyNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -235,6 +270,7 @@ namespace TarkovOverlay
                 if (!data.ContainsKey("maps") || !(data["maps"] is Dictionary<string, object>)) return result;
 
                 Dictionary<string, object> mapsDict = (Dictionary<string, object>)data["maps"];
+                Dictionary<string, string> lootNames = ReadLootNames(data, en);
                 foreach (KeyValuePair<string, object> kv in mapsDict)
                 {
                     Dictionary<string, object> m = kv.Value as Dictionary<string, object>;
@@ -270,6 +306,8 @@ namespace TarkovOverlay
                     md.NormalizedName = norm;
                     md.Name = ResolveEn(en, GetString(m, "name"), norm);
                     md.CoordinateRotationDeg = GetDouble(m, "coordinateToCardinalRotation");
+                    // The Labyrinth picture is turned differently from the data; N/E/S/W should match what you see
+                    if (norm == "the-labyrinth") md.CoordinateRotationDeg = MapImageService.GetMeta(norm).CoordinateRotationDeg;
 
                     // 1. Extracts
                     if (m.ContainsKey("extracts") && m["extracts"] is ArrayList)
@@ -425,6 +463,8 @@ namespace TarkovOverlay
                     }
 
                     AddKeys(md, m, itemsEn);
+                    AddSwitchesAndTransits(md, m, en);
+                    AddLoot(md, m, lootNames);
 
                     result.Add(md);
                     if (!string.IsNullOrEmpty(id)) mapById[id] = md;
@@ -463,7 +503,8 @@ namespace TarkovOverlay
                 string[] order = new string[]
                 {
                     "customs", "woods", "ground-zero", "shoreline", "interchange",
-                    "reserve", "streets-of-tarkov", "lighthouse", "factory", "the-lab"
+                    "reserve", "streets-of-tarkov", "lighthouse", "factory", "the-lab",
+                    "the-labyrinth", "terminal", "icebreaker"
                 };
                 result.Sort(delegate(TarkovMapData a, TarkovMapData b)
                 {
@@ -480,6 +521,81 @@ namespace TarkovOverlay
                 }
                 return result;
             });
+        }
+
+        private static void AddSwitchesAndTransits(TarkovMapData md, Dictionary<string, object> map, Dictionary<string, string> en)
+        {
+            Dictionary<string, MapSwitch> switches = new Dictionary<string, MapSwitch>(StringComparer.OrdinalIgnoreCase);
+            foreach (object raw in GetList(map, "switches"))
+            {
+                Dictionary<string, object> s = raw as Dictionary<string, object>;
+                if (s == null || !s.ContainsKey("position") || !(s["position"] is Dictionary<string, object>)) continue;
+                Dictionary<string, object> pos = (Dictionary<string, object>)s["position"];
+                string name = ResolveEn(en, GetString(s, "name"), "");
+                switches[name] = new MapSwitch { Name = name, X = GetDouble(pos, "x"), Y = GetDouble(pos, "y"), Z = GetDouble(pos, "z") };
+            }
+            foreach (MapExtractPoint ex in md.Extracts)
+            {
+                ex.Note = ExtractRules.NoteFor(md.NormalizedName, ex.Name, ex.Faction);
+                foreach (string name in ExtractRules.SwitchesFor(md.NormalizedName, ex.Name))
+                {
+                    MapSwitch sw;
+                    if (switches.TryGetValue(name, out sw)) ex.Switches.Add(sw);
+                }
+            }
+
+            foreach (object raw in GetList(map, "transits"))
+            {
+                Dictionary<string, object> t = raw as Dictionary<string, object>;
+                if (t == null || !t.ContainsKey("position") || !(t["position"] is Dictionary<string, object>)) continue;
+                Dictionary<string, object> pos = (Dictionary<string, object>)t["position"];
+                md.Transits.Add(new MapExtractPoint
+                {
+                    Name = ResolveEn(en, GetString(t, "description"), "Transit"),
+                    Faction = "transit",
+                    X = GetDouble(pos, "x"),
+                    Y = GetDouble(pos, "y"),
+                    Z = GetDouble(pos, "z")
+                });
+            }
+        }
+
+        private static Dictionary<string, string> ReadLootNames(Dictionary<string, object> data, Dictionary<string, string> en)
+        {
+            Dictionary<string, string> names = new Dictionary<string, string>();
+            if (!data.ContainsKey("lootContainers") || !(data["lootContainers"] is Dictionary<string, object>)) return names;
+            foreach (KeyValuePair<string, object> kv in (Dictionary<string, object>)data["lootContainers"])
+            {
+                Dictionary<string, object> c = kv.Value as Dictionary<string, object>;
+                if (c != null) names[kv.Key] = ResolveEn(en, GetString(c, "name"), GetString(c, "normalizedName"));
+            }
+            return names;
+        }
+
+        private static void AddLoot(TarkovMapData md, Dictionary<string, object> map, Dictionary<string, string> lootNames)
+        {
+            // Several container IDs share one name, such as the four sizes of weapon box
+            Dictionary<string, MapLootGroup> groups = new Dictionary<string, MapLootGroup>(StringComparer.OrdinalIgnoreCase);
+            foreach (string listName in new string[] { "lootContainers", "lootLoose" })
+            {
+                foreach (object raw in GetList(map, listName))
+                {
+                    Dictionary<string, object> c = raw as Dictionary<string, object>;
+                    if (c == null || !c.ContainsKey("position") || !(c["position"] is Dictionary<string, object>)) continue;
+                    string name;
+                    if (listName == "lootLoose") name = "Loose loot";
+                    else if (!lootNames.TryGetValue(GetString(c, "lootContainer"), out name) || string.IsNullOrEmpty(name)) continue;
+                    MapLootGroup g;
+                    if (!groups.TryGetValue(name, out g))
+                    {
+                        groups[name] = g = new MapLootGroup { Name = name };
+                        md.Loot.Add(g);
+                    }
+                    Dictionary<string, object> pos = (Dictionary<string, object>)c["position"];
+                    g.Points.Add(new WorldPoint2D(GetDouble(pos, "x"), GetDouble(pos, "z")));
+                }
+            }
+            md.Loot.Sort(delegate(MapLootGroup a, MapLootGroup b) { return string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase); });
         }
 
         private static void AddKeys(TarkovMapData md, Dictionary<string, object> map, Dictionary<string, string> itemsEn)
@@ -533,12 +649,24 @@ namespace TarkovOverlay
             Dictionary<string, string> ten = ParseStringTable(tasksEnJson);
             Dictionary<string, object> root = Json.ParseObject(tasksJson);
             Dictionary<string, object> tasks = (Dictionary<string, object>)((Dictionary<string, object>)root["data"])["tasks"];
-            foreach (object raw in tasks.Values)
+            Dictionary<string, QuestInfo> quests = new Dictionary<string, QuestInfo>();
+            foreach (TarkovMapData md in maps) md.Quests = quests;
+            foreach (KeyValuePair<string, object> kv in tasks)
             {
-                Dictionary<string, object> task = raw as Dictionary<string, object>;
+                Dictionary<string, object> task = kv.Value as Dictionary<string, object>;
                 if (task == null) continue;
                 string name = ResolveEn(ten, GetString(task, "name"), "");
                 if (string.IsNullOrEmpty(name)) continue;
+
+                QuestInfo quest = new QuestInfo { Id = kv.Key, Name = name };
+                quests[kv.Key] = quest;
+                foreach (object reqRaw in GetList(task, "taskRequirements"))
+                {
+                    Dictionary<string, object> req = reqRaw as Dictionary<string, object>;
+                    if (req == null) continue;
+                    ArrayList status = GetList(req, "status");
+                    if (status.Count == 1 && "complete".Equals(status[0])) quest.NeedsDone.Add(GetString(req, "task"));
+                }
 
                 HashSet<string> opens = new HashSet<string>(), handIn = new HashSet<string>();
                 foreach (object needed in GetList(task, "neededKeys"))
@@ -558,11 +686,11 @@ namespace TarkovOverlay
 
                 foreach (string id in opens)
                 {
-                    if (keys.ContainsKey(id)) foreach (MapKey k in keys[id]) if (!k.OpensForQuests.Contains(name)) k.OpensForQuests.Add(name);
+                    if (keys.ContainsKey(id)) foreach (MapKey k in keys[id]) k.OpensForQuests.Add(quest);
                 }
                 foreach (string id in handIn)
                 {
-                    if (!opens.Contains(id) && keys.ContainsKey(id)) foreach (MapKey k in keys[id]) if (!k.HandInQuests.Contains(name)) k.HandInQuests.Add(name);
+                    if (!opens.Contains(id) && keys.ContainsKey(id)) foreach (MapKey k in keys[id]) k.HandInQuests.Add(quest);
                 }
             }
         }
@@ -673,6 +801,7 @@ namespace TarkovOverlay
 
                             MapTaskSpot spot = new MapTaskSpot
                             {
+                                QuestId = kv.Key,
                                 TaskName = taskName,
                                 ObjectiveText = desc,
                                 QuestItemName = qItemName ?? "",
@@ -714,6 +843,7 @@ namespace TarkovOverlay
 
                             MapTaskSpot spot = new MapTaskSpot
                             {
+                                QuestId = kv.Key,
                                 TaskName = taskName,
                                 ObjectiveText = desc,
                                 QuestItemName = qItemName ?? "",

@@ -27,13 +27,16 @@ namespace TarkovOverlay
             { "factory4_night", "factory" },
             { "sandbox", "ground-zero" },
             { "sandbox_high", "ground-zero" },
-            { "laboratory", "the-lab" }
+            { "laboratory", "the-lab" },
+            { "labyrinth", "the-labyrinth" },
+            { "terminal", "terminal" },
+            { "icebreaker", "icebreaker" }
         };
 
         // Matches Tarkov application log lines when a raid map is selected/loaded:
         // e.g. "Location: bigmap", "\"Location\":\"Woods\"", "scenePresetName:bigmap", "location: RezervBase"
         private static readonly Regex LocationRegex = new Regex(
-            @"(?:Location|location|scenePresetName|sceneName|mapName)\s*[""':=\s]+\s*(bigmap|woods|shoreline|interchange|rezervbase|rezerv_base|tarkovstreets|lighthouse|factory4_day|factory4_night|sandbox_high|sandbox|laboratory)\b",
+            @"(?:Location|location|scenePresetName|sceneName|mapName)\s*[""':=\s]+\s*(bigmap|woods|shoreline|interchange|rezervbase|rezerv_base|tarkovstreets|lighthouse|factory4_day|factory4_night|sandbox_high|sandbox|laboratory|labyrinth|terminal|icebreaker)\b",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         // After a raid Tarkov reloads your profile; the other markers cover older versions and cancelled matching
@@ -52,6 +55,11 @@ namespace TarkovOverlay
         public event Action<string> RaidMapDetected;
         public event Action RaidStarting; // The countdown before a raid has begun
         public event Action RaidEnded;
+
+        public List<string> LogRoots
+        {
+            get { return new List<string>(_candidateLogRoots); }
+        }
 
         public TarkovLogWatcher()
         {

@@ -45,6 +45,7 @@ namespace TarkovOverlay
         private readonly ScreenshotWatcher _screenshotWatcher;
         private readonly TarkovLogWatcher _logWatcher;
         private readonly ExtractListReader _extractReader;
+        private readonly QuestLogReader _questReader;
         private readonly MapWindow _mapWindow;
 
         private HwndSource _hwndSource;
@@ -101,7 +102,7 @@ namespace TarkovOverlay
                 _screenshotWatcher.AutoDeleteAfterRead = enabled;
             };
 
-            _extractReader = new ExtractListReader(delegate(List<string> lines)
+            _extractReader = new ExtractListReader(delegate(List<ExtractLine> lines)
             {
                 return Dispatcher.Invoke(new Func<bool>(delegate { return _mapWindow.ApplyExtractList(lines); }));
             });
@@ -109,6 +110,7 @@ namespace TarkovOverlay
 
             _logWatcher = new TarkovLogWatcher();
             _logWatcher.RaidStarting += _extractReader.WatchRaidStart;
+            _questReader = new QuestLogReader(_logWatcher.LogRoots, _mapWindow.Quests);
             _logWatcher.RaidMapDetected += OnLogRaidMapDetected;
             _logWatcher.RaidEnded += OnLogRaidEnded;
 
@@ -189,6 +191,7 @@ namespace TarkovOverlay
             }
             _screenshotWatcher.Start();
             _logWatcher.Start();
+            _questReader.Start();
             StartHoverScannerLoop();
         }
 
@@ -268,6 +271,7 @@ namespace TarkovOverlay
                 _trayIcon.Dispose();
             }
             if (_extractReader != null) _extractReader.Dispose();
+            if (_questReader != null) _questReader.Dispose();
             if (_scanner != null) _scanner.Dispose();
             if (_mapWindow != null)
             {

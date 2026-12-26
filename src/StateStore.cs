@@ -7,7 +7,7 @@ namespace TarkovOverlay
 {
     public static class StateStore
     {
-        private static string GetStatePath()
+        public static string GetFolder()
         {
             string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             string dir = Path.Combine(appData, "TarkovFleaOverlay");
@@ -15,7 +15,12 @@ namespace TarkovOverlay
             {
                 Directory.CreateDirectory(dir);
             }
-            return Path.Combine(dir, "state.json");
+            return dir;
+        }
+
+        private static string GetStatePath()
+        {
+            return Path.Combine(GetFolder(), "state.json");
         }
 
         public static OverlayState Load()
@@ -35,6 +40,7 @@ namespace TarkovOverlay
                         if (loaded.GameMode != "regular" && loaded.GameMode != "pve") loaded.GameMode = "regular";
                         if (loaded.HighlightPerSlotThreshold < 1000) loaded.HighlightPerSlotThreshold = 20000;
                         if (loaded.RecentSearches == null) loaded.RecentSearches = new List<string>();
+                        if (loaded.LootTypes == null) loaded.LootTypes = new OverlayState().LootTypes;
                         return loaded;
                     }
                 }

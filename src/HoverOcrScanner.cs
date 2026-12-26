@@ -17,6 +17,7 @@ namespace TarkovOverlay
     {
         public string Text;
         public double DistanceToCursor; // Pixels in original capture space from cursor point
+        public Rectangle Bounds;        // In the original picture
     }
 
     public class ScanCaptureResult
@@ -277,7 +278,13 @@ namespace TarkovOverlay
                     line.Words[0].BoundingRect.Y + line.Words[0].BoundingRect.Height,
                     cursorScaledX,
                     cursorScaledY);
-                output.Add(new OcrTextSegment { Text = line.Text.Trim(), DistanceToCursor = (lineDist / scaleFactor) + 4.0 });
+                Rect first = line.Words[0].BoundingRect, last = line.Words[line.Words.Count - 1].BoundingRect;
+                output.Add(new OcrTextSegment
+                {
+                    Text = line.Text.Trim(),
+                    DistanceToCursor = (lineDist / scaleFactor) + 4.0,
+                    Bounds = Rectangle.FromLTRB((int)(first.X / scaleFactor), (int)(first.Y / scaleFactor), (int)((last.X + last.Width) / scaleFactor), (int)((first.Y + first.Height) / scaleFactor))
+                });
             }
         }
 
@@ -303,7 +310,12 @@ namespace TarkovOverlay
             if (text.Length == 0) return;
 
             double dist = DistanceToRect(minX, minY, maxX, maxY, cursorScaledX, cursorScaledY) / scaleFactor;
-            output.Add(new OcrTextSegment { Text = text, DistanceToCursor = dist });
+            output.Add(new OcrTextSegment
+            {
+                Text = text,
+                DistanceToCursor = dist,
+                Bounds = Rectangle.FromLTRB((int)(minX / scaleFactor), (int)(minY / scaleFactor), (int)(maxX / scaleFactor), (int)(maxY / scaleFactor))
+            });
         }
 
         private static double DistanceToRect(double minX, double minY, double maxX, double maxY, double px, double py)

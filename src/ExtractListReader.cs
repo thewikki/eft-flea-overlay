@@ -7,8 +7,15 @@ using System.Threading;
 
 namespace TarkovOverlay
 {
+    public class ExtractLine
+    {
+        public string Text;
+        public bool Red; // Tarkov writes the label in red when the extract is hostile to you
+    }
+
     public class ExtractListMatch
     {
+        public HashSet<MapExtractPoint> Hostile = new HashSet<MapExtractPoint>();
         public List<MapExtractPoint> Extracts = new List<MapExtractPoint>();
         public int Listed; // EXFIL rows seen, including any whose name was not recognised
     }
@@ -20,10 +27,10 @@ namespace TarkovOverlay
         private const int WatchSeconds = 50; // Countdown is about 12 s; the list can appear before or after it
 
         private readonly HoverOcrScanner _scanner = new HoverOcrScanner();
-        private readonly Func<List<string>, bool> _apply; // Gets the lines read; true once every listed extract is known
+        private readonly Func<List<ExtractLine>, bool> _apply; // Gets the lines read; true once every listed extract is known
         private int _watchId;
 
-        public ExtractListReader(Func<List<string>, bool> apply)
+        public ExtractListReader(Func<List<ExtractLine>, bool> apply)
         {
             _apply = apply;
         }
@@ -53,7 +60,7 @@ namespace TarkovOverlay
                 {
                     if (NativeMethods.IsTarkovForeground())
                     {
-                        List<string> lines;
+                        List<ExtractLine> lines;
                         Rectangle screen = System.Windows.Forms.Screen.FromHandle(NativeMethods.GetForegroundWindow()).Bounds;
                         Rectangle area = ListArea(screen.Width, screen.Height);
                         using (Bitmap shot = new Bitmap(area.Width, area.Height))
@@ -77,7 +84,7 @@ namespace TarkovOverlay
         public void ReadScreenshot(string path)
         {
             if (!_scanner.IsAvailable) return;
-            List<string> lines;
+            List<ExtractLine> lines;
             using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
             using (Bitmap full = new Bitmap(fs))
             using (Bitmap part = full.Clone(ListArea(full.Width, full.Height), System.Drawing.Imaging.PixelFormat.Format32bppArgb))
@@ -92,24 +99,56 @@ namespace TarkovOverlay
             return new Rectangle(width / 2, 0, width - width / 2, height * 3 / 4);
         }
 
-        private List<string> ReadLines(Bitmap bmp, int screenHeight)
+        private List<ExtractLine> ReadLines(Bitmap bmp, int screenHeight)
         {
-            List<string> lines = new List<string>();
-            foreach (OcrTextSegment s in _scanner.RecognizeSegmentsFromBitmap(bmp, false, screenHeight >= 1300 ? 1 : 2, 0, 0)) lines.Add(s.Text);
+            List<OcrTextSegment> segments = _scanner.RecognizeSegmentsFromBitmap(bmp, false, screenHeight >= 1300 ? 1 : 2, 0, 0);
+            List<Rectangle> redLabels = new List<Rectangle>();
+            foreach (OcrTextSegment s in segments)
+            {
+                if (s.Text.StartsWith("EXF", StringComparison.OrdinalIgnoreCase) && StartsRed(bmp, s.Bounds)) redLabels.Add(s.Bounds);
+            }
+
+            List<ExtractLine> lines = new List<ExtractLine>();
+            foreach (OcrTextSegment s in segments)
+            {
+                int middle = s.Bounds.Top + s.Bounds.Height / 2;
+                // The label and the name can be returned separately; they are on the same height
+                lines.Add(new ExtractLine { Text = s.Text, Red = s.Bounds.Height > 0 && redLabels.Exists(delegate(Rectangle r) { return middle > r.Top && middle < r.Bottom; }) });
+            }
             return lines;
         }
 
+        // Looks at the first letters only, because the name after the label is always grey
+        private static bool StartsRed(Bitmap bmp, Rectangle r)
+        {
+            r.Width = Math.Min(r.Width, r.Height * 3);
+            r.Intersect(new Rectangle(0, 0, bmp.Width, bmp.Height));
+            int red = 0, bright = 0;
+            for (int y = r.Top; y < r.Bottom; y++)
+            {
+                for (int x = r.Left; x < r.Right; x++)
+                {
+                    Color c = bmp.GetPixel(x, y);
+                    if (Math.Max(c.R, Math.Max(c.G, c.B)) < 110) continue;
+                    bright++;
+                    if (c.R > c.G * 1.8 && c.R > c.B * 1.8) red++;
+                }
+            }
+            return bright > 10 && red > bright / 2;
+        }
+
         // Null when the lines are not an extract list for this map
-        public static ExtractListMatch Match(IEnumerable<string> lines, TarkovMapData map)
+        public static ExtractListMatch Match(List<ExtractLine> lines, TarkovMapData map)
         {
             HashSet<string> rows = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string line in lines)
+            foreach (ExtractLine line in lines)
             {
-                if (line.TrimStart().StartsWith("EXF", StringComparison.OrdinalIgnoreCase)) rows.Add(line.Trim());
+                if (line.Text.TrimStart().StartsWith("EXF", StringComparison.OrdinalIgnoreCase)) rows.Add(line.Text.Trim());
             }
             if (rows.Count < 2) return null;
 
             HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> hostile = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             HashSet<string> labels = new HashSet<string>();
             foreach (string row in rows)
             {
@@ -117,11 +156,13 @@ namespace TarkovOverlay
                 string label = Fold(row);
                 if (label.Length >= 7) labels.Add(label.Substring(0, 7));
             }
-            foreach (string line in lines)
+            foreach (ExtractLine line in lines)
             {
-                if (line.TrimStart().StartsWith("TRANS", StringComparison.OrdinalIgnoreCase)) continue;
-                string name = BestName(line, map.Extracts);
-                if (name != null) names.Add(name);
+                if (line.Text.TrimStart().StartsWith("TRANS", StringComparison.OrdinalIgnoreCase)) continue;
+                string name = BestName(line.Text, map.Extracts);
+                if (name == null) continue;
+                names.Add(name);
+                if (line.Red) hostile.Add(name);
             }
             if (names.Count < 2) return null;
 
@@ -145,7 +186,9 @@ namespace TarkovOverlay
             ExtractListMatch result = new ExtractListMatch { Listed = Math.Max(labels.Count, names.Count) };
             foreach (List<MapExtractPoint> same in byName.Values)
             {
-                result.Extracts.Add(same.Find(delegate(MapExtractPoint e) { return e.Faction == side; }) ?? same[0]);
+                MapExtractPoint ex = same.Find(delegate(MapExtractPoint e) { return e.Faction == side; }) ?? same[0];
+                result.Extracts.Add(ex);
+                if (hostile.Contains(ex.Name)) result.Hostile.Add(ex);
             }
             return result;
         }

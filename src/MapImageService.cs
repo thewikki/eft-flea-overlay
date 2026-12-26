@@ -198,6 +198,22 @@ namespace TarkovOverlay
                 -80.0, -477.0, -287.0, -193.0,
                 "https://assets.tarkov.dev/maps/labs_v4/1st/{z}/{x}/{y}.png", 4);
 
+            RegisterTile("the-labyrinth", 270,
+                new double[] { 2.115, 85.5, 2.115, 128.0 },
+                -52.0, -37.0, 53.0, 76.0,
+                "https://assets.tarkov.dev/maps/labyrinth/main/{z}/{x}/{y}.png", 4);
+
+            RegisterTile("terminal", 180,
+                new double[] { 0.2612244897959184, 109.71428571428572, 0.2612244897959184, 143.67346938775512 },
+                420.0, -550.0, -390.0073242187499, 430.0,
+                "https://maps.tarkov.dev/terminal/satellite/{z}/{x}/{y}.png", 4);
+
+            // The ship has nine decks; this picture is the lowest one
+            RegisterTile("icebreaker", 180,
+                new double[] { 1.4151464897733554, 30.99170812603648, 1.4151464897733554, 128.35378662244335 },
+                21.9, -90.7, -22.099420166015626, 90.2,
+                "https://maps.tarkov.dev/icebreaker/0_infirmary/{z}/{x}/{y}.png", 4);
+
             RegisterSvg("streets-of-tarkov", 180,
                 new double[] { 0.38, 0.0, 0.38, 0.0 },
                 323.0, -295.0, -280.0, 532.0,
