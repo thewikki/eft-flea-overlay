@@ -41,7 +41,7 @@ The overlay reads started, finished and failed quests from Tarkov's own log file
 
 ## UN spawns
 
-`UN` marks where UN soldiers can appear in a PvP season raid: squares are soldiers, triangles the response team, crosses snipers and shields security. These are fixed places from tarkov.dev, not where they are in your raid, and it gives no chances for them. On Ground Zero they are for level 21+ only. UN supply caches are not in the data.
+`UN` marks where UN soldiers can appear in a PvP season raid. Places within 50 m of each other share one mark. These are fixed places from tarkov.dev, not where they are in your raid, and it gives no chances for them. On Ground Zero they are for level 21+ only. UN supply caches are not in the data.
 
 ## Loot
 

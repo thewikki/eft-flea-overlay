@@ -83,7 +83,6 @@ namespace TarkovOverlay
         private bool _showUnLayer;
         private Button _layerUnBtn;
         private static readonly SolidColorBrush UnBlueBrush = BrushFromHex("#FF1E7BE0");
-        private static readonly string[] UnKinds = { "response", "soldier", "sniper", "security" };
         private Button _tabLootBtn;
         private TextBlock _tabLootText;
         private Border _tabLootUnderline;
@@ -3665,12 +3664,8 @@ namespace TarkovOverlay
                 AddLegendRow(new Ellipse { Width = 8, Height = 8, Fill = colors[i], Margin = new Thickness(1, 3, 7, 0) }, names[i]);
             }
             if (!un) return;
-            foreach (string kind in UnKinds)
-            {
-                if (!_activeMap.UnSpawns.Exists(delegate(MapUnSpawn s) { return s.Kind == kind; })) continue;
-                AddLegendRow(CreateUnMark(kind, new List<Point> { new Point(5, 7) }, 4), UnKindName(kind));
-            }
-            if (_activeMap.UnSpawns.Count == 0) AddLegendRow(null, "No UN spawns known here");
+            if (_activeMap.UnSpawns.Count > 0) AddLegendRow(CreateUnMark(new List<Point> { new Point(5, 7) }, 4), "UN soldiers");
+            else AddLegendRow(null, "No UN spawns known here");
         }
 
         private void AddLegendRow(FrameworkElement mark, string text)
@@ -3689,28 +3684,10 @@ namespace TarkovOverlay
 
         // ==================== UN SPAWNS ====================
 
-        private static string UnKindName(string kind)
+        // White with a blue edge, so they stand apart from loot
+        private static System.Windows.Shapes.Path CreateUnMark(List<Point> places, double r)
         {
-            switch (kind)
-            {
-                case "response": return "UN response team";
-                case "sniper": return "UN sniper";
-                case "security": return "UN security";
-                default: return "UN soldier";
-            }
-        }
-
-        // White with a blue edge, so they stand apart from loot; the shape tells the kind
-        private static System.Windows.Shapes.Path CreateUnMark(string kind, List<Point> places, double r)
-        {
-            double[] shape;
-            switch (kind)
-            {
-                case "response": shape = new double[] { 0, -1.2, 1.15, 0.9, -1.15, 0.9 }; break;
-                case "sniper": shape = new double[] { -0.4, -1.2, 0.4, -1.2, 0.4, -0.4, 1.2, -0.4, 1.2, 0.4, 0.4, 0.4, 0.4, 1.2, -0.4, 1.2, -0.4, 0.4, -1.2, 0.4, -1.2, -0.4, -0.4, -0.4 }; break;
-                case "security": shape = new double[] { -1, -1.1, 1, -1.1, 1, 0.3, 0, 1.3, -1, 0.3 }; break;
-                default: shape = new double[] { -0.95, -0.95, 0.95, -0.95, 0.95, 0.95, -0.95, 0.95 }; break;
-            }
+            double[] shape = { -1, -1.1, 1, -1.1, 1, 0.3, 0, 1.3, -1, 0.3 };
             StreamGeometry geo = new StreamGeometry { FillRule = FillRule.Nonzero };
             using (StreamGeometryContext c = geo.Open())
             {
@@ -3727,20 +3704,16 @@ namespace TarkovOverlay
         private void DrawUnSpawns(Func<double, double, Point> toCanvas, double cw, double ch)
         {
             if (!_showUnLayer) return;
-            foreach (string kind in UnKinds)
+            List<Point> places = new List<Point>();
+            foreach (WorldPoint2D s in _activeMap.UnSpawns)
             {
-                List<Point> places = new List<Point>();
-                foreach (MapUnSpawn s in _activeMap.UnSpawns)
-                {
-                    if (s.Kind != kind) continue;
-                    Point p = toCanvas(s.X, s.Z);
-                    if (p.X > -10 && p.X < cw + 10 && p.Y > -10 && p.Y < ch + 10) places.Add(p);
-                }
-                if (places.Count == 0) continue;
-                System.Windows.Shapes.Path mark = CreateUnMark(kind, places, _zoom >= 3 ? 6 : 4.5);
-                mark.ToolTip = UnKindName(kind) + " can appear here (PvP season)" + (_activeMap.NormalizedName == "ground-zero" ? ", level 21+ only" : "");
-                _mapCanvas.Children.Add(mark);
+                Point p = toCanvas(s.X, s.Z);
+                if (p.X > -10 && p.X < cw + 10 && p.Y > -10 && p.Y < ch + 10) places.Add(p);
             }
+            if (places.Count == 0) return;
+            System.Windows.Shapes.Path mark = CreateUnMark(places, _zoom >= 3 ? 7 : 5.5);
+            mark.ToolTip = "UN soldiers can appear around here (PvP season)" + (_activeMap.NormalizedName == "ground-zero" ? ", level 21+ only" : "");
+            _mapCanvas.Children.Add(mark);
         }
 
         private void SetLootTypes(List<string> types)

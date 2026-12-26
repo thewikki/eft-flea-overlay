@@ -61,13 +61,6 @@ namespace TarkovOverlay
         public double Z { get; set; }
     }
 
-    public class MapUnSpawn
-    {
-        public string Kind { get; set; } // "soldier", "response", "sniper" or "security"
-        public double X { get; set; }
-        public double Z { get; set; }
-    }
-
     public class MapHazardZone
     {
         public string HazardType { get; set; } // "minefield", "sniper"
@@ -162,7 +155,7 @@ namespace TarkovOverlay
         public double CoordinateRotationDeg { get; set; }
         public List<MapExtractPoint> Extracts { get; set; }
         public List<MapSpawnPoint> PmcSpawns { get; set; }
-        public List<MapUnSpawn> UnSpawns { get; set; }
+        public List<WorldPoint2D> UnSpawns { get; set; } // One per area, see AddUnSpawns
         public List<MapHazardZone> Hazards { get; set; }
         public List<MapBossZone> BossZones { get; set; }
         public List<MapTaskSpot> Tasks { get; set; }
@@ -175,7 +168,7 @@ namespace TarkovOverlay
         {
             Extracts = new List<MapExtractPoint>();
             PmcSpawns = new List<MapSpawnPoint>();
-            UnSpawns = new List<MapUnSpawn>();
+            UnSpawns = new List<WorldPoint2D>();
             Hazards = new List<MapHazardZone>();
             BossZones = new List<MapBossZone>();
             Tasks = new List<MapTaskSpot>();
@@ -536,9 +529,10 @@ namespace TarkovOverlay
             });
         }
 
-        // UN soldiers of the PvP season; one place can be used by more than one kind
+        // UN soldiers of the PvP season. Places within 50 m of each other become one mark, at the busiest place
         private static void AddUnSpawns(TarkovMapData md, Dictionary<string, object> map)
         {
+            List<WorldPoint2D> left = new List<WorldPoint2D>();
             foreach (object raw in GetList(map, "spawns"))
             {
                 Dictionary<string, object> sp = raw as Dictionary<string, object>;
@@ -546,18 +540,29 @@ namespace TarkovOverlay
                 if (pos == null) continue;
                 foreach (object c in GetList(sp, "categories"))
                 {
-                    string kind;
-                    switch (Convert.ToString(c).ToLowerInvariant())
-                    {
-                        case "season02untar": kind = "soldier"; break;
-                        case "season02untarqrf": kind = "response"; break;
-                        case "season02untarsniper": kind = "sniper"; break;
-                        case "season02untarsecurity": kind = "security"; break;
-                        default: continue;
-                    }
-                    md.UnSpawns.Add(new MapUnSpawn { Kind = kind, X = GetDouble(pos, "x"), Z = GetDouble(pos, "z") });
+                    if (!Convert.ToString(c).StartsWith("season02untar", StringComparison.OrdinalIgnoreCase)) continue;
+                    left.Add(new WorldPoint2D { X = GetDouble(pos, "x"), Z = GetDouble(pos, "z") });
+                    break;
                 }
             }
+            while (left.Count > 0)
+            {
+                WorldPoint2D best = left[0];
+                int most = 0;
+                foreach (WorldPoint2D a in left)
+                {
+                    int near = left.FindAll(delegate(WorldPoint2D b) { return IsSameArea(a, b); }).Count;
+                    if (near > most) { most = near; best = a; }
+                }
+                md.UnSpawns.Add(best);
+                left.RemoveAll(delegate(WorldPoint2D b) { return IsSameArea(best, b); });
+            }
+        }
+
+        private static bool IsSameArea(WorldPoint2D a, WorldPoint2D b)
+        {
+            double dx = a.X - b.X, dz = a.Z - b.Z;
+            return dx * dx + dz * dz < 50.0 * 50.0;
         }
 
         private static void AddSwitchesAndTransits(TarkovMapData md, Dictionary<string, object> map, Dictionary<string, string> en)
