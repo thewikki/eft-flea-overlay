@@ -33,7 +33,7 @@ Install the .NET 10 SDK, then run `build.ps1` to produce `TarkovOverlay.exe`. Th
 
 `★ Tasks`, `Boss`, `UN`, `Keys` and `Loot` start hidden; click them to show them (`Keys` and `Loot` need a window at least about 915 wide, or use the drawer). After a raid screenshot, possible PMC spawns 35-180 m away turn orange and the title shows the nearest one. These are fixed spawn points, not live players.
 
-Labyrinth, Terminal and Icebreaker are included. tarkov.dev has no extracts or containers for Terminal yet, and Icebreaker shows only its lowest deck. The first time a map opens, its picture is downloaded, which can take up to a minute.
+Labyrinth, Terminal and Icebreaker are included. tarkov.dev has no extracts or containers for Terminal yet, and Icebreaker shows only its lowest deck. The first time a map opens, its picture is downloaded, which takes a few seconds.
 
 ## Tasks and quest progress
 
@@ -41,7 +41,7 @@ The overlay reads started, finished and failed quests from Tarkov's own log file
 
 ## UN spawns
 
-`UN` marks where UN soldiers can appear in a PvP season raid. Places within 50 m of each other share one mark. These are fixed places from tarkov.dev, not where they are in your raid, and it gives no chances for them. On Ground Zero they are for level 21+ only. UN supply caches are not in the data.
+`UN` marks where UN soldiers can appear in a PvP season raid: squares are soldiers, triangles the response team, crosses snipers and shields security. Places of the same kind within 50 m of each other share one mark. These are fixed places from tarkov.dev, not where they are in your raid, and it gives no chances for them. On Ground Zero they are for level 21+ only. UN supply caches are not in the data.
 
 ## Loot
 

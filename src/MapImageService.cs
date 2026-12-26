@@ -383,7 +383,7 @@ namespace TarkovOverlay
             int outW = Math.Max(1, (int)Math.Round(meta.CropWidth));
             int outH = Math.Max(1, (int)Math.Round(meta.CropHeight));
 
-            List<Task<TileResult>> tasks = new List<Task<TileResult>>();
+            List<Func<TileResult>> tiles = new List<Func<TileResult>>();
             for (int tx = minTx; tx <= maxTx; tx++)
             {
                 for (int ty = minTy; ty <= maxTy; ty++)
@@ -394,11 +394,24 @@ namespace TarkovOverlay
                         .Replace("{z}", z.ToString(CultureInfo.InvariantCulture))
                         .Replace("{x}", ctx.ToString(CultureInfo.InvariantCulture))
                         .Replace("{y}", cty.ToString(CultureInfo.InvariantCulture));
-                    tasks.Add(Task.Run(delegate { return DownloadTile(url, ctx, cty); }));
+                    tiles.Add(delegate { return DownloadTile(url, ctx, cty); });
                 }
             }
 
-            Task.WaitAll(tasks.ToArray());
+            // A map has up to 256 tiles. Own threads, because that many waiting downloads would take every shared
+            // background thread and hold up all other work, even maps that are already saved
+            TileResult[] results = new TileResult[tiles.Count];
+            int next = -1;
+            Task[] workers = new Task[12];
+            for (int w = 0; w < workers.Length; w++)
+            {
+                workers[w] = Task.Factory.StartNew(delegate
+                {
+                    int i;
+                    while ((i = System.Threading.Interlocked.Increment(ref next)) < tiles.Count) results[i] = tiles[i]();
+                }, System.Threading.CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            }
+            Task.WaitAll(workers);
 
             int successCount = 0;
             using (Drawing.Bitmap canvas = new Drawing.Bitmap(outW, outH, Drawing.Imaging.PixelFormat.Format32bppArgb))
@@ -408,9 +421,8 @@ namespace TarkovOverlay
                 g.InterpolationMode = Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
                 g.PixelOffsetMode = Drawing.Drawing2D.PixelOffsetMode.Half;
 
-                foreach (Task<TileResult> t in tasks)
+                foreach (TileResult tr in results)
                 {
-                    TileResult tr = t.Result;
                     if (tr == null || tr.Bytes == null || tr.Bytes.Length == 0) continue;
                     try
                     {
@@ -426,7 +438,7 @@ namespace TarkovOverlay
                     catch { }
                 }
 
-                bool complete = successCount == tasks.Count;
+                bool complete = successCount == tiles.Count;
                 if (successCount > 0)
                 {
                     string finalPath = complete ? outPath : partialPath;
