@@ -40,6 +40,7 @@ namespace TarkovOverlay
                         if (loaded.GameMode != "regular" && loaded.GameMode != "pve") loaded.GameMode = "regular";
                         if (loaded.HighlightPerSlotThreshold < 1000) loaded.HighlightPerSlotThreshold = 20000;
                         if (loaded.RecentSearches == null) loaded.RecentSearches = new List<string>();
+                        if (loaded.LayersOn == null) loaded.LayersOn = new OverlayState().LayersOn;
                         if (loaded.LootTypes == null) loaded.LootTypes = new OverlayState().LootTypes;
                         return loaded;
                     }

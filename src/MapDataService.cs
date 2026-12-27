@@ -508,7 +508,7 @@ namespace TarkovOverlay
                     catch { }
                     try
                     {
-                        AttachQuestsToKeys(tasksTask.Result, tasksEnTask.Result, result);
+                        AttachQuestsToKeys(tasksTask.Result, tasksEnTask.Result, result, itemsEn);
                     }
                     catch { }
                 }
@@ -690,7 +690,7 @@ namespace TarkovOverlay
             }
         }
 
-        private static void AttachQuestsToKeys(string tasksJson, string tasksEnJson, List<TarkovMapData> maps)
+        private static void AttachQuestsToKeys(string tasksJson, string tasksEnJson, List<TarkovMapData> maps, Dictionary<string, string> itemsEn)
         {
             Dictionary<string, List<MapKey>> keys = new Dictionary<string, List<MapKey>>();
             foreach (TarkovMapData md in maps)
@@ -716,6 +716,10 @@ namespace TarkovOverlay
 
                 QuestInfo quest = new QuestInfo { Id = kv.Key, Name = name };
                 quests[kv.Key] = quest;
+                quest.Trader = TarkovApiService.TraderName(GetString(task, "trader"));
+                quest.Side = GetString(task, "factionName") == "Any" ? "" : GetString(task, "factionName");
+                quest.MinLevel = (int)GetDouble(task, "minPlayerLevel");
+                AddItemNeeds(quest, task, ten, itemsEn);
                 foreach (object reqRaw in GetList(task, "taskRequirements"))
                 {
                     Dictionary<string, object> req = reqRaw as Dictionary<string, object>;
@@ -749,6 +753,84 @@ namespace TarkovOverlay
                     if (!opens.Contains(id) && keys.ContainsKey(id)) foreach (MapKey k in keys[id]) k.HandInQuests.Add(quest);
                 }
             }
+        }
+
+        private static void AddItemNeeds(QuestInfo quest, Dictionary<string, object> task, Dictionary<string, string> ten, Dictionary<string, string> itemsEn)
+        {
+            List<QuestItemNeed> finds = new List<QuestItemNeed>();
+            foreach (object raw in GetList(task, "objectives"))
+            {
+                Dictionary<string, object> obj = raw as Dictionary<string, object>;
+                if (obj == null) continue;
+                string type = GetString(obj, "type");
+                // Not sellItem: those accept thousands of different items
+                string kind = type == "giveItem" ? "hand" : type == "plantItem" ? "place" : type == "findItem" ? "find" : null;
+                HashSet<string> ids = new HashSet<string>();
+                CollectIds(GetList(obj, "items"), ids);
+                if (kind == null || ids.Count == 0) continue;
+                (kind == "find" ? finds : quest.Items).Add(new QuestItemNeed
+                {
+                    Id = GetString(obj, "id"),
+                    Kind = kind,
+                    ItemIds = new List<string>(ids),
+                    Text = ResolveEn(ten, GetString(obj, "description"), ""),
+                    Count = Math.Max(1, (int)GetDouble(obj, "count")),
+                    FoundInRaid = "True".Equals(GetString(obj, "foundInRaid"), StringComparison.OrdinalIgnoreCase),
+                    Optional = "True".Equals(GetString(obj, "optional"), StringComparison.OrdinalIgnoreCase)
+                });
+            }
+            // "Find 3" and "Hand over 3" are the same three items
+            foreach (QuestItemNeed find in finds)
+            {
+                QuestItemNeed same = quest.Items.Find(delegate(QuestItemNeed n) { return n.Kind != "find" && n.ItemIds.Exists(find.ItemIds.Contains); });
+                if (same == null)
+                {
+                    quest.Items.Add(find);
+                    continue;
+                }
+                same.FoundInRaid |= find.FoundInRaid;
+                // The hand-over text is often only "Hand over the items"
+                if (same.IsAnyOfKind && find.Text.Length > 0) same.Text = find.Text;
+            }
+
+            List<List<string>> keyGroups = new List<List<string>>();
+            HashSet<string> known = new HashSet<string>();
+            foreach (object raw in GetList(task, "objectives"))
+            {
+                Dictionary<string, object> obj = raw as Dictionary<string, object>;
+                if (obj != null) foreach (object group in GetList(obj, "requiredKeys")) AddKeyGroup(group, keyGroups, known);
+            }
+            foreach (object raw in GetList(task, "neededKeys"))
+            {
+                Dictionary<string, object> group = raw as Dictionary<string, object>;
+                if (group != null) AddKeyGroup(GetList(group, "keys"), keyGroups, known);
+            }
+            foreach (List<string> ids in keyGroups)
+            {
+                quest.Items.Add(new QuestItemNeed { Id = quest.Id + "/key/" + ids[0], Kind = "key", ItemIds = ids, Count = 1, Text = "" });
+            }
+
+            foreach (QuestItemNeed n in quest.Items)
+            {
+                if (n.IsAnyOfKind) continue;
+                List<string> names = new List<string>();
+                foreach (string id in n.ItemIds)
+                {
+                    string name = ResolveEn(itemsEn, id + " Name", "");
+                    if (name.Length > 0 && !names.Contains(name)) names.Add(name);
+                }
+                if (names.Count > 0) n.Text = string.Join(" or ", names);
+            }
+        }
+
+        private static void AddKeyGroup(object group, List<List<string>> groups, HashSet<string> known)
+        {
+            HashSet<string> ids = new HashSet<string>();
+            CollectIds(group is ArrayList ? (ArrayList)group : new ArrayList { group }, ids);
+            ids.ExceptWith(known);
+            if (ids.Count == 0) return;
+            known.UnionWith(ids);
+            groups.Add(new List<string>(ids));
         }
 
         private static ArrayList GetList(Dictionary<string, object> dict, string key)

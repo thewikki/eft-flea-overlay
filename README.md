@@ -31,13 +31,19 @@ Install the .NET 10 SDK, then run `build.ps1` to produce `TarkovOverlay.exe`. Th
 
 ## Map layers
 
-`★ Tasks`, `Boss`, `UN`, `Keys` and `Loot` start hidden; click them to show them (`Keys` and `Loot` need a window at least about 915 wide, or use the drawer). After a raid screenshot, possible PMC spawns 35-180 m away turn orange and the title shows the nearest one. These are fixed spawn points, not live players.
+`★ Tasks`, `Boss`, `UN`, `Keys` and `Loot` are hidden at first; click them to show them. The overlay remembers which ones were on (tray icon: `Remember Map Buttons`). Click them again to hide them (`Keys` and `Loot` need a window at least about 915 wide, or use the drawer). After a raid screenshot, possible PMC spawns 35-180 m away turn orange and the title shows the nearest one. These are fixed spawn points, not live players.
 
 Labyrinth, Terminal and Icebreaker are included. tarkov.dev has no extracts or containers for Terminal yet, and Icebreaker shows only its lowest deck. The first time a map opens, its picture is downloaded, which takes a few seconds.
 
 ## Tasks and quest progress
 
-The overlay reads started, finished and failed quests from Tarkov's own log files, so finished quests drop out of `To do` and active ones come first. Only quests in the logs still on your PC are known; when a quest is active, the ones it needs count as finished. PvP, PvE and PvP season characters are kept apart, and the character you played last is used. Click `○` beside a task to change it by hand (`○` open, `◐` active, `✓` finished). `Reset` (click twice) forgets the progress of this character. A new quest that tarkov.dev does not list yet cannot be shown.
+The overlay reads started, finished and failed quests from Tarkov's own log files, so finished quests drop out of `To do` and active ones come first. Only quests in the logs still on your PC are known; when a quest is active, the ones it needs count as finished. PvP, PvE and PvP season characters are kept apart, and the character you played last is used. Click `○` beside a task to change it by hand (`○` open, `◐` active, `✓` finished). `Reset` (click twice) forgets the progress and marked items of this character. A new quest that tarkov.dev does not list yet cannot be shown.
+
+## Items
+
+Open the drawer and choose `Items` to search any item: its lowest Flea price, the best trader, and every quest that needs it. Finished quests stay in the list crossed out; `Finished quests: shown` hides them. You can search a quest's name too. With an empty search box the list shows all quests that need items, active ones first.
+
+Tick the box when you have the items, or use `−` and `+` for part of them. This works for quests you have not started. Marks are kept for each character, and the price popup says `Keep 3 for Shortage` until you have them. `Items 1/3` in the `Tasks` list opens that quest here. "Sell any items" objectives are left out, because they accept thousands of items.
 
 ## UN spawns
 

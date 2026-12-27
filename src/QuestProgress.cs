@@ -14,10 +14,33 @@ namespace TarkovOverlay
         public string Id { get; set; }
         public string Name { get; set; }
         public List<string> NeedsDone { get; set; } // Quests that must be finished before this one starts
+        public string Trader { get; set; }
+        public string Side { get; set; } // "BEAR" or "USEC" when only one side gets this quest
+        public int MinLevel { get; set; }
+        public List<QuestItemNeed> Items { get; set; }
 
         public QuestInfo()
         {
             NeedsDone = new List<string>();
+            Items = new List<QuestItemNeed>();
+        }
+    }
+
+    // Something a quest wants you to bring
+    public class QuestItemNeed
+    {
+        public string Id { get; set; }
+        public string Kind { get; set; } // "hand", "place", "find" or "key"
+        public List<string> ItemIds { get; set; } // Any one of these counts
+        public string Text { get; set; }
+        public int Count { get; set; }
+        public bool FoundInRaid { get; set; }
+        public bool Optional { get; set; }
+
+        // Long lists mean "any item of this kind", such as any medicine
+        public bool IsAnyOfKind
+        {
+            get { return ItemIds.Count > 5; }
         }
     }
 
@@ -31,10 +54,12 @@ namespace TarkovOverlay
     {
         public long ClearedAt { get; set; } // Older log entries are ignored, e.g. after a wipe
         public Dictionary<string, QuestMark> Marks { get; set; }
+        public Dictionary<string, int> Have { get; set; } // Items put aside, by QuestItemNeed.Id
 
         public QuestProfile()
         {
             Marks = new Dictionary<string, QuestMark>();
+            Have = new Dictionary<string, int>();
         }
     }
 
@@ -149,6 +174,24 @@ namespace TarkovOverlay
             Notify();
         }
 
+        public int HaveOf(QuestItemNeed need)
+        {
+            int n;
+            lock (_lock) return Profile(_save.Current).Have.TryGetValue(need.Id, out n) ? Math.Min(n, need.Count) : 0;
+        }
+
+        public void SetHave(QuestItemNeed need, int count)
+        {
+            lock (_lock)
+            {
+                Dictionary<string, int> have = Profile(_save.Current).Have;
+                if (count > 0) have[need.Id] = Math.Min(count, need.Count);
+                else have.Remove(need.Id);
+                Write();
+            }
+            Notify();
+        }
+
         // Forgets the current character's progress, for example after a wipe
         public void Reset()
         {
@@ -156,6 +199,7 @@ namespace TarkovOverlay
             {
                 QuestProfile p = Profile(_save.Current);
                 p.Marks.Clear();
+                p.Have.Clear();
                 p.ClearedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 _implied = null;
                 Write();

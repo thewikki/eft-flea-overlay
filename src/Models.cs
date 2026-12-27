@@ -160,6 +160,9 @@ namespace TarkovOverlay
         public List<string> PinnedTasks { get; set; }
         public List<string> RecentSearches { get; set; }
         public bool LootLegendHidden { get; set; }
+        public bool RememberButtons { get; set; } // Keep the map buttons as they were at the last start
+        public List<string> LayersOn { get; set; }
+        public bool HideFinishedQuests { get; set; } // In the Items list
         public List<string> LootTypes { get; set; } // Container kinds shown by the loot layer
 
         public OverlayState()
@@ -176,6 +179,8 @@ namespace TarkovOverlay
             HoverPricesEnabled = false;
             PinnedTasks = new List<string>();
             RecentSearches = new List<string>();
+            RememberButtons = true;
+            LayersOn = new List<string> { "mines" };
             LootTypes = new List<string>
             {
                 "Safe", "Bank safe", "Weapon box", "Technical supply crate", "Medcase", "PC block", "Ground cache", "Buried barrel cache"

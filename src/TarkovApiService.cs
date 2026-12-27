@@ -48,8 +48,15 @@ namespace TarkovOverlay
             { "5ac3b934156ae10c4430e83c", "Ragman" },
             { "5c0647fdd443bc2504c2d371", "Jaeger" },
             { "6617beeaa9cfa777ca915b7c", "Ref" },
-            { "638f541a29ffd1183d187f57", "Lightkeeper" }
+            { "638f541a29ffd1183d187f57", "Lightkeeper" },
+            { "656f0f98d80a697f855d34b1", "BTR Driver" }
         };
+
+        public static string TraderName(string id)
+        {
+            string name;
+            return id != null && TraderNames.TryGetValue(id, out name) ? name : "";
+        }
 
         public static double GetUsdToRubRate(string gameMode)
         {

@@ -553,6 +553,8 @@ namespace TarkovOverlay
             }
 
             List<string> hints = new List<string>();
+            string questHint = _mapWindow.QuestHint(item.Id);
+            if (questHint.Length > 0) hints.Add(questHint);
             if (item.HasFleaPrice)
             {
                 hints.Add(string.Format("Flea after fee ≈ {0} · price seen {1}", FormatRub(item.FleaNetPrice), FormatAge(item.LastScanUtc)));
@@ -1083,6 +1085,11 @@ namespace TarkovOverlay
                 opMenu.DropDownItems.Add(item);
             }
             menu.Items.Add(opMenu);
+
+            Forms.ToolStripMenuItem remember = new Forms.ToolStripMenuItem("Remember Map Buttons") { CheckOnClick = true, Checked = _state.RememberButtons };
+            remember.ToolTipText = "Start with Tasks, Boss, Mines, UN, Keys and Loot as you left them";
+            remember.CheckedChanged += delegate { Dispatcher.Invoke(new Action(delegate { _mapWindow.SetRememberButtons(remember.Checked); })); };
+            menu.Items.Add(remember);
 
             menu.Items.Add("Scan Modded Gun Inspect Window (F10)", null, delegate { Dispatcher.Invoke(new Action(RunModdedGunInspectScan)); });
             menu.Items.Add("Preview Dynamic Island Tooltip (3s)", null, delegate { Dispatcher.Invoke(new Action(TriggerPreviewAtCursor)); });

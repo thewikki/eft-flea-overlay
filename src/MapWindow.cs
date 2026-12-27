@@ -17,7 +17,7 @@ using Forms = System.Windows.Forms;
 
 namespace TarkovOverlay
 {
-    public class MapWindow : Window
+    public partial class MapWindow : Window
     {
         // Dynamic Island Design Tokens (matched 1:1 with OverlayWindow.cs)
         private static readonly SolidColorBrush BgOuterFrameBrush = BrushFromHex("#FF06080C");
@@ -105,7 +105,7 @@ namespace TarkovOverlay
         private Border _tabKeysUnderline;
         private MapTaskSpot _selectedTask;
 
-        private string _activeBottomTab = "extracts"; // "extracts", "tasks", "keys" or "loot"
+        private string _activeBottomTab = "extracts"; // "extracts", "tasks", "keys", "loot" or "items"
         private string _extractFilter = "pmc";        // "raid", "pmc", "scav", "all"
         private ExtractListMatch _raidExtracts;       // Read from the in-game list; null until then
         private TarkovMapData _raidExtractsMap;
@@ -239,6 +239,7 @@ namespace TarkovOverlay
             FontFamily = new FontFamily("Segoe UI");
 
             ApplyDarkScrollBarStyle();
+            RestoreButtons();
             BuildUi();
             PositionOnSecondMonitor();
 
@@ -294,6 +295,7 @@ namespace TarkovOverlay
             _maps = maps ?? new List<TarkovMapData>();
             if (_maps.Count == 0) return;
             Quests.SetCatalog(_maps[0].Quests);
+            _needsByItem = null;
 
             TarkovMapData chosen = null;
             if (!string.IsNullOrEmpty(_liveRaidMapNormalizedName))
@@ -1852,7 +1854,7 @@ namespace TarkovOverlay
                 new string[] { "todo", "To do" },
                 new string[] { "active", "Active" },
                 new string[] { "all", "All" },
-                new string[] { "quest_item", "Items" },
+                new string[] { "quest_item", "Quest items" },
                 new string[] { "pinned", "★ Pinned" }
             };
             for (int i = 0; i < tFilters.Length; i++)
@@ -1896,6 +1898,7 @@ namespace TarkovOverlay
             lootNone.Click += delegate { SetLootTypes(new List<string>()); };
             _lootPanel.Children.Add(lootNone);
             sheetRight.Children.Add(_lootPanel);
+            sheetRight.Children.Add(BuildItemFilterPanel());
 
             sheetRight.Children.Add(CreateVerticalHairline(8));
 
@@ -1945,6 +1948,7 @@ namespace TarkovOverlay
                 RefreshMapAndLists();
             };
             leftTabs.Children.Add(_tabLootBtn);
+            leftTabs.Children.Add(BuildItemsTab());
 
             sheetTopBar.Children.Add(leftTabs);
             Grid.SetRow(sheetTopBar, 0);
@@ -2006,6 +2010,7 @@ namespace TarkovOverlay
             {
                 string typed = (_taskSearchBox.Text ?? "").Trim();
                 if (_activeBottomTab == "keys") _keySearchQuery = typed;
+                else if (_activeBottomTab == "items") SetItemQuery(typed);
                 else _taskSearchQuery = typed;
                 bool empty = string.IsNullOrEmpty(_taskSearchBox.Text);
                 _taskSearchPlaceholder.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
@@ -2236,7 +2241,10 @@ namespace TarkovOverlay
             bool onTasksTab = (_activeBottomTab == "tasks");
             bool onKeysTab = (_activeBottomTab == "keys");
             bool onLootTab = (_activeBottomTab == "loot");
-            bool onExtractsTab = !onTasksTab && !onKeysTab && !onLootTab;
+            bool onItemsTab = (_activeBottomTab == "items");
+            bool onExtractsTab = !onTasksTab && !onKeysTab && !onLootTab && !onItemsTab;
+            SaveButtons();
+            RefreshItemsTab(onItemsTab);
             RefreshLegend();
             if (_layerUnBtn != null) _layerUnBtn.Foreground = _showUnLayer ? AppleBlueBrush : TextOffBrush;
             if (_layerLootBtn != null) _layerLootBtn.Foreground = _showLootLayer ? LootGoldBrush : TextOffBrush;
@@ -2263,13 +2271,14 @@ namespace TarkovOverlay
                 kv.Value.Foreground = active ? AppleYellowBrush : TextMutedBrush;
                 kv.Value.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
             }
-            if (_taskSearchBox != null && (onTasksTab || onKeysTab))
+            if (_taskSearchBox != null && (onTasksTab || onKeysTab || onItemsTab))
             {
-                // Tasks and Keys share the search box, each with its own text
-                string query = onKeysTab ? _keySearchQuery : _taskSearchQuery;
+                // Tasks, Keys and Items share the search box, each with its own text
+                string query = onKeysTab ? _keySearchQuery : onItemsTab ? _itemSearchQuery : _taskSearchQuery;
                 if (_taskSearchBox.Text.Trim() != query) _taskSearchBox.Text = query;
                 _taskSearchPlaceholder.Text = onKeysTab
                     ? "Search keys, rooms, or quests (e.g. dorm, office, pharmacist)..."
+                    : onItemsTab ? "Search any item for its price and quests, or a quest (e.g. bandage, salewa, shortage)..."
                     : "Search tasks, quest items, or buildings (e.g. dorms, watch, mole, gas)...";
                 _taskSearchBox.ToolTip = null;
             }
@@ -2293,7 +2302,7 @@ namespace TarkovOverlay
 
             if (_extractFilterPanel != null) _extractFilterPanel.Visibility = onExtractsTab ? Visibility.Visible : Visibility.Collapsed;
             if (_taskFilterPanel != null) _taskFilterPanel.Visibility = onTasksTab ? Visibility.Visible : Visibility.Collapsed;
-            if (_taskSearchContainer != null) _taskSearchContainer.Visibility = (onTasksTab || onKeysTab) ? Visibility.Visible : Visibility.Collapsed;
+            if (_taskSearchContainer != null) _taskSearchContainer.Visibility = (onTasksTab || onKeysTab || onItemsTab) ? Visibility.Visible : Visibility.Collapsed;
 
             foreach (KeyValuePair<string, Button> kv in _extractFilterButtons)
             {
@@ -3370,6 +3379,10 @@ namespace TarkovOverlay
             {
                 RebuildLootList();
             }
+            else if (_activeBottomTab == "items")
+            {
+                RebuildItemList();
+            }
             else if (_activeBottomTab == "keys")
             {
                 RebuildKeyList();
@@ -3407,7 +3420,7 @@ namespace TarkovOverlay
         {
             DockPanel head = new DockPanel { Margin = new Thickness(8, 0, 8, 5) };
             Button reset = CreateInlineTextButton("Reset", 10, FontWeights.SemiBold);
-            reset.ToolTip = "Forget this character's quest progress, for example after a wipe";
+            reset.ToolTip = "Forget this character's quest progress and the items you marked, for example after a wipe";
             reset.Click += delegate
             {
                 if ((string)reset.Content == "Reset")
@@ -3430,9 +3443,9 @@ namespace TarkovOverlay
             return head;
         }
 
-        private Button CreateQuestStatusButton(MapTaskSpot ts)
+        private Button CreateQuestStatusButton(string questId)
         {
-            string status = Quests.StatusOf(ts.QuestId);
+            string status = Quests.StatusOf(questId);
             Button b = CreateInlineTextButton(status == "done" ? "✓" : status == "active" ? "◐" : "○", 13, FontWeights.Bold);
             b.Foreground = status == "done" ? AppleGreenBrush : status == "active" ? AppleOrangeBrush : TextOffBrush;
             b.Width = 20;
@@ -3442,7 +3455,7 @@ namespace TarkovOverlay
             b.Click += delegate(object s, RoutedEventArgs e)
             {
                 e.Handled = true;
-                Quests.SetByHand(ts.QuestId, next);
+                Quests.SetByHand(questId, next);
             };
             return b;
         }
@@ -4230,7 +4243,7 @@ namespace TarkovOverlay
                     SavePinnedTasks();
                     RefreshMapAndLists();
                 };
-                Button statusBtn = CreateQuestStatusButton(ts);
+                Button statusBtn = CreateQuestStatusButton(ts.QuestId);
                 DockPanel.SetDock(statusBtn, Dock.Left);
                 dock.Children.Add(statusBtn);
                 DockPanel.SetDock(starBtn, Dock.Left);
@@ -4268,6 +4281,8 @@ namespace TarkovOverlay
                 {
                     topLine.Children.Add(new TextBlock { Text = "  ACTIVE", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = AppleOrangeBrush, VerticalAlignment = VerticalAlignment.Center });
                 }
+                Button itemsBtn = CreateQuestItemsButton(ts.QuestId);
+                if (itemsBtn != null) topLine.Children.Add(itemsBtn);
                 textCol.Children.Add(topLine);
                 if (!string.IsNullOrEmpty(ts.ObjectiveText))
                 {
