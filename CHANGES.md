@@ -44,6 +44,7 @@ Rows marked **PR** are also in [pull request #1](https://github.com/Mattizzle360
 | Each quest step listed once | f789a9e | `MapWindow.cs` | |
 | Quest details with item pictures and have/need counts, trader names, faster search | 9edda79 | `MapWindow.Quest.cs` | |
 | Tasks list for all maps | a4b4c86 | `MapWindow.cs` | |
+| Optional quest steps hidden (button shows them), quests picked with + or ★ at the top, "Quest done" with undo | 330ace0 | `MapWindow.cs`, `MapWindow.Route.cs`, `MapDataService.cs` | |
 
 ## Stash
 
