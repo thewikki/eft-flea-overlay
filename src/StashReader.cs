@@ -77,6 +77,7 @@ namespace TarkovOverlay
         private double _k;
         private int _stacksMissed;
         private int _faint = 62; // The frame of an item is at least this bright
+        private Rectangle _tip; // The name under the mouse; it hides what is below it
         private int _shift; // Extra width of a screen wider than 16:9
 
         private class Phrase
@@ -92,6 +93,7 @@ namespace TarkovOverlay
             public Rectangle Box;
             public int W, H;
             public bool Cut;
+            public List<FleaItemResult> Known; // From the name under the mouse, which is the full one
         }
 
         public bool IsAvailable
@@ -175,6 +177,7 @@ namespace TarkovOverlay
                 return t == "TACTICALRIG" || t == "BACKPACK" || t == "POCKETS" || t == "EARPIECE" || t == "HEADWEAR" || t == "SPECIALSLOTS";
             });
 
+            List<FleaItemResult> pointed = FindTip(phrases);
             Rectangle boxGrid;
             FleaItemResult container = FindOpenContainer(phrases, out boxGrid);
             if (container == null && !character)
@@ -216,9 +219,87 @@ namespace TarkovOverlay
                 return shot;
             }
 
-            ReadStash(shot, found, phrases, full, stash);
+            ReadStash(shot, found, phrases, full, stash, pointed);
             shot.StacksMissed = _stacksMissed;
             return shot;
+        }
+
+        // ==================== NAME UNDER THE MOUSE ====================
+
+        // A black box with the full name of the item the mouse is on. Returns the items with that name.
+        private List<FleaItemResult> FindTip(List<Phrase> phrases)
+        {
+            _tip = Rectangle.Empty;
+            foreach (Phrase p in phrases)
+            {
+                int x = p.Box.Left - Px(6), y = p.Box.Top + p.Box.Height / 2;
+                if (!IsBlack(x, y) || !IsBlack(p.Box.Right + Px(6), y) || !IsBlack(x, p.Box.Top - Px(5)) || !IsBlack(x, p.Box.Bottom + Px(5))) continue;
+                int left = x, right = p.Box.Right + Px(6), top = y, bottom = y;
+                while (left > x - Px(60) && IsBlack(left - 1, y)) left--;
+                while (right < p.Box.Right + Px(66) && IsBlack(right + 1, y)) right++;
+                while (top > y - Px(80) && IsBlack(x, top - 1)) top--;
+                while (bottom < y + Px(80) && IsBlack(x, bottom + 1)) bottom++;
+                if (left <= x - Px(60) || right >= p.Box.Right + Px(66) || top <= y - Px(80) || bottom >= y + Px(80) || bottom - top < Px(30)) continue;
+                List<FleaItemResult> named = new List<FleaItemResult>();
+                double best = 0.9;
+                foreach (string r in p.Readings)
+                {
+                    foreach (FleaItemResult i in _items)
+                    {
+                        double s = Similar(Fold(r), Fold(i.Name));
+                        if (s < best || i.IsPreset) continue;
+                        if (s > best) named.Clear();
+                        best = s;
+                        if (!named.Contains(i)) named.Add(i);
+                    }
+                }
+                if (named.Count == 0) continue;
+                _tip = Rectangle.FromLTRB(left - 2, top - 2, right + 3, bottom + 3);
+                if (Log != null) Log("under the mouse " + string.Join("/", p.Readings) + " " + _tip + " " + named.Count);
+                phrases.Remove(p);
+                return named;
+            }
+            return new List<FleaItemResult>();
+        }
+
+        private bool IsBlack(int x, int y) { return _px.Max(x, y) <= 8; }
+
+        // The lit squares beside that box are the item, when its own short name is hidden
+        private Found UnderMouse(List<FleaItemResult> named, Rectangle stash, int phase, int rows, HashSet<int> covered)
+        {
+            Rectangle near = Rectangle.Inflate(_tip, Px(Cell), Px(Cell)), box = Rectangle.Empty;
+            int left = Columns, right = -1, top = rows, bottom = -1, n = 0;
+            for (int row = 0; row < rows; row++)
+            {
+                for (int col = 0; col < Columns; col++)
+                {
+                    Rectangle r = Square(stash, phase, row, col);
+                    if (covered.Contains(row * Columns + col) || !IsLit(r) || (n == 0 && !near.IntersectsWith(r))) continue;
+                    left = Math.Min(left, col); right = Math.Max(right, col);
+                    top = Math.Min(top, row); bottom = Math.Max(bottom, row);
+                    box = n++ == 0 ? r : Rectangle.Union(box, r);
+                }
+            }
+            int w = right - left + 1, h = bottom - top + 1;
+            if (Log != null) Log("lit " + n + " " + box);
+            if (n == 0 || !named.Exists(delegate(FleaItemResult i) { return !i.IsGun && ((i.Width == w && i.Height == h) || (i.Width == h && i.Height == w)); })) return null;
+            Phrase name = new Phrase { Text = named[0].ShortName, Box = Rectangle.Inflate(_tip, -Px(12), -Px(12)) };
+            name.Readings.Add(named[0].ShortName);
+            return new Found { Name = name, Box = box, W = w, H = h, Known = named };
+        }
+
+        // The corners show the background
+        private bool IsLit(Rectangle r)
+        {
+            int seen = 0, lit = 0, m = Px(6);
+            foreach (Point p in new Point[] { new Point(r.Left + m, r.Top + m), new Point(r.Right - m, r.Top + m), new Point(r.Left + m, r.Bottom - m), new Point(r.Right - m, r.Bottom - m) })
+            {
+                if (_tip.Contains(p)) continue;
+                seen++;
+                int max = _px.Max(p.X, p.Y);
+                if (max >= 74 && max <= 125 && max - _px.Min(p.X, p.Y) < 25) lit++;
+            }
+            return seen > 0 && lit * 2 > seen;
         }
 
         // ==================== TEXT ====================
@@ -322,17 +403,21 @@ namespace TarkovOverlay
         // The frame of an item is brighter than both sides of it; lines inside an item or between empty squares are much fainter
         private bool LineAt(int at, int from, int to, bool vertical, bool textAfter = false)
         {
-            int side = Math.Max(3, Px(4)), hits = 0, n = 0;
+            int side = Math.Max(3, Px(4)), hits = 0, n = 0, all = 0;
             for (int i = from; i <= to; i += 2)
             {
+                all++;
+                if (vertical ? _tip.Contains(at, i) : _tip.Contains(i, at)) continue;
                 n++;
                 int c = vertical ? _px.Max(at, i) : _px.Max(i, at);
                 if (c < _faint) continue;
                 int a = vertical ? _px.Max(at - side, i) : _px.Max(i, at - side);
                 int b = textAfter ? a : vertical ? _px.Max(at + side, i) : _px.Max(i, at + side);
                 if (c > Math.Min(a, b) + 14 && c + 25 > Math.Max(a, b)) hits++;
+                // The square under the mouse is lit, about as bright as the line below it
+                else if (textAfter && !vertical && a >= c - 5 && a <= c + 25 && c > _px.Max(i, at + 2) + 30) hits++;
             }
-            return n > 0 && hits >= n * 0.6;
+            return n > 0 && n * 3 >= all && hits >= n * 0.6;
         }
 
         // The name is in the top right corner of its item. Null when there is no such corner, so the text is something else.
@@ -452,7 +537,7 @@ namespace TarkovOverlay
             offset = Math.Max(0, Math.Min(1, (from - panel.Top) / (track - thumb)));
         }
 
-        private void ReadStash(StashShot shot, List<Found> all, List<Phrase> phrases, Bitmap full, Rectangle stash)
+        private void ReadStash(StashShot shot, List<Found> all, List<Phrase> phrases, Bitmap full, Rectangle stash, List<FleaItemResult> pointed)
         {
             // The first of the buttons beside the stash is lit while no filter hides items
             int lit = 0, n = 0;
@@ -490,6 +575,8 @@ namespace TarkovOverlay
 
             HashSet<int> covered = new HashSet<int>();
             foreach (Found f in found) Place(shot, f, phrases, full, stash, phase, firstRow, covered);
+            Found under = pointed.Count > 0 ? UnderMouse(pointed, stash, phase, visible + (partly ? 1 : 0), covered) : null;
+            if (under != null && Place(shot, under, phrases, full, stash, phase, firstRow, covered)) shot.Unread.Clear();
             for (int row = 0; row < visible + (partly ? 1 : 0); row++)
             {
                 for (int col = 0; col < Columns; col++)
@@ -575,18 +662,21 @@ namespace TarkovOverlay
         // Empty squares are dark and even
         private bool IsOccupied(Rectangle r)
         {
-            int m = Px(7), n = 0;
+            int m = Px(7), n = 0, all = 0;
             double sum = 0, squares = 0;
             for (int y = r.Top + m; y < r.Bottom - m; y += 2)
             {
                 for (int x = r.Left + m; x < r.Right - m; x += 2)
                 {
+                    all++;
+                    if (_tip.Contains(x, y)) continue;
                     int v = _px.Max(x, y);
                     sum += v;
                     squares += v * v;
                     n++;
                 }
             }
+            if (all >= 20 && n * 3 < all) return true; // Hidden, so it is not known to be empty
             if (n < 20) return false;
             double mean = sum / n;
             return mean > 48 || squares / n - mean * mean > 64;
@@ -678,6 +768,7 @@ namespace TarkovOverlay
             }
             bool exact, dogtag = false;
             List<FleaItemResult> named = Named(f.Name, out exact);
+            if (f.Known != null) { named = f.Known; exact = true; }
             List<FleaItemResult> options = named.FindAll(delegate(FleaItemResult i)
             {
                 if (f.Cut) return i.IsGun ? f.W > 1 || f.H > 2 : (i.Width == f.W && i.Height >= f.H) || (i.Height == f.W && i.Width >= f.H);
@@ -692,12 +783,12 @@ namespace TarkovOverlay
                 if (like.Count > 0) options = like; else gun = true;
                 if (gun) options.RemoveAll(delegate(FleaItemResult i) { return !i.IsGun; });
             }
-            if (options.Count == 0 && exact && !gun && !f.Cut)
+            if (options.Count == 0 && exact && !gun)
             {
                 // Something in the picture looked like the item's edge: try the size the item should have
                 foreach (FleaItemResult i in named)
                 {
-                    if (i.IsGun || i.Slots == 1 || !(HasSize(f, i.Width, i.Height) || HasSize(f, i.Height, i.Width))) continue;
+                    if (i.IsGun || (i.Slots == 1 && _tip.IsEmpty) || !(HasSize(f, i.Width, i.Height) || HasSize(f, i.Height, i.Width))) continue;
                     options.Add(i);
                     it.W = f.W;
                     it.H = f.H;
@@ -754,6 +845,9 @@ namespace TarkovOverlay
                 it.Count = Math.Max(1, Math.Min(number, first.StackMax));
             }
             ReadCheck(it, f);
+            // The checkmark is above the number, if there is one
+            int up = Px(number > 0 || uses ? 29 : 12);
+            if (it.Fir == "no" && _tip.IntersectsWith(new Rectangle(f.Box.Right - Px(20), f.Box.Bottom - up - Px(8), Px(16), Px(16)))) it.Fir = "unsure";
             return it;
         }
 
@@ -770,10 +864,77 @@ namespace TarkovOverlay
         // Windows often sees nothing in a lone small number, so it gets several versions of it. It misses numbers, but does not mix them up.
         private int ReadNumber(Rectangle box)
         {
+            int own = ReadDigits(box);
+            if (own > 0) return own;
             int w = Math.Min(box.Width - 3, Px(76)), h = Px(20), n = 0;
             string text = ReadStrip(new Rectangle(box.Right - w - 1, box.Bottom - h - 1, w, h), delegate(string t) { return Regex.IsMatch(Digits(t), "^[0-9]{1,7}$"); });
             if (text != null) int.TryParse(Digits(text), out n);
             return n;
+        }
+
+        // Tarkov's digits, 7 x 11 points each, from dark (0) to light (9)
+        private static readonly string[] DigitShapes = new string[]
+        {
+            "15666516977786931129992017799204939921851992681199393019977101999322593999994",
+            "22103612104981203968121154812100481222048122204812220481221048121124822029999",
+            "35666619777787211112901111182221039210138710169611388310696100094222229999999",
+            "66666667777789111169310178300277330039999411222592111029000002952222698999993",
+            "89994158773049663039711029661028716017710617810065966666477777801111161111106",
+            "56666666877777671111167100006733331699999611111391011117000001733222396999996",
+            "03666643977779861111185000008533331899999785111288500107850000777222392799996",
+            "36666664777777111111611110292221177221039322117612105920111760101175020117501",
+            "16666417877794821116881100589311168698889395444877100048710004893222786999982",
+            "02444413988896861113993011189301118961111849888890455558000001831111288888897"
+        };
+
+        // The number in the bottom right corner by the shape of its digits, or 0 when it is not certain
+        private int ReadDigits(Rectangle box)
+        {
+            string text = "";
+            for (int place = 0; place < 7; place++)
+            {
+                double best = 0, second = 0;
+                int digit = -1;
+                for (int d = 0; d < 10; d++)
+                {
+                    double like = 0;
+                    for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) like = Math.Max(like, DigitAt(DigitShapes[d], box, place, dx, dy));
+                    if (like > best) { second = best; best = like; digit = d; }
+                    else if (like > second) second = like;
+                }
+                if (best < 0.85 || best - second < 0.05)
+                {
+                    // Something bright that is no digit: part of the number may be missing
+                    int bright = 0;
+                    for (int y = 0; y < 11; y++) for (int x = 0; x < 7; x++) if (_px.Max(box.Right - Px(11 + 10 * place - x), box.Bottom - Px(16 - y)) >= 150) bright++;
+                    if (bright > 6) return 0;
+                    break;
+                }
+                text = digit + text;
+            }
+            int n;
+            if (Log != null && text.Length > 0) Log("digits " + text + " " + box);
+            return text.StartsWith("0") || !int.TryParse(text, out n) ? 0 : n;
+        }
+
+        private double DigitAt(string shape, Rectangle box, int place, int dx, int dy)
+        {
+            double sa = 0, sb = 0, sab = 0, saa = 0, sbb = 0;
+            int n = 0;
+            for (int y = 0; y < 11; y++)
+            {
+                for (int x = 0; x < 7; x++)
+                {
+                    int px = box.Right - Px(11 + 10 * place - x) + dx, py = box.Bottom - Px(16 - y) + dy;
+                    if (_tip.Contains(px, py)) continue;
+                    double p = _px.Max(px, py), q = shape[y * 7 + x] - '0';
+                    sa += p; sb += q; sab += p * q; saa += p * p; sbb += q * q;
+                    n++;
+                }
+            }
+            if (n < 50) return 0;
+            double va = saa - sa * sa / n, vb = sbb - sb * sb / n;
+            return va < n * 100 || vb <= 0 ? 0 : (sab - sa * sb / n) / Math.Sqrt(va * vb);
         }
 
         // The text at the right end of a small part of the picture, in the first version of it that gives something usable
@@ -969,24 +1130,29 @@ namespace TarkovOverlay
         }
 
         // The item's picture from tarkov.dev, kept on disk
+        internal static System.Windows.Media.Imaging.BitmapSource LoadPicture(string id)
+        {
+            string dir = Path.Combine(StateStore.GetFolder(), "item-pictures");
+            Directory.CreateDirectory(dir);
+            string file = Path.Combine(dir, id + ".webp");
+            if (!File.Exists(file)) File.WriteAllBytes(file, Http.GetBytes("https://assets.tarkov.dev/" + id + "-grid-image.webp"));
+            using (MemoryStream ms = new MemoryStream(File.ReadAllBytes(file)))
+            {
+                return System.Windows.Media.Imaging.BitmapDecoder.Create(ms, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames[0];
+            }
+        }
+
         private float[] Picture(FleaItemResult item)
         {
             float[] p;
             lock (_pictures) if (_pictures.TryGetValue(item.Id, out p)) return p;
             try
             {
-                string dir = Path.Combine(StateStore.GetFolder(), "item-pictures");
-                Directory.CreateDirectory(dir);
-                string file = Path.Combine(dir, item.Id + ".webp");
-                if (!File.Exists(file)) File.WriteAllBytes(file, Http.GetBytes("https://assets.tarkov.dev/" + item.Id + "-grid-image.webp"));
-                using (MemoryStream ms = new MemoryStream(File.ReadAllBytes(file)))
-                {
-                    System.Windows.Media.Imaging.BitmapSource src = System.Windows.Media.Imaging.BitmapDecoder.Create(ms, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames[0];
-                    src = new System.Windows.Media.Imaging.FormatConvertedBitmap(src, System.Windows.Media.PixelFormats.Bgr32, null, 0);
-                    byte[] raw = new byte[src.PixelWidth * src.PixelHeight * 4];
-                    src.CopyPixels(raw, src.PixelWidth * 4, 0);
-                    p = new Pixels(raw, src.PixelWidth, src.PixelHeight).Shrink(new Rectangle(0, 0, src.PixelWidth, src.PixelHeight), item.Width * Fine, item.Height * Fine);
-                }
+                System.Windows.Media.Imaging.BitmapSource src = LoadPicture(item.Id);
+                src = new System.Windows.Media.Imaging.FormatConvertedBitmap(src, System.Windows.Media.PixelFormats.Bgr32, null, 0);
+                byte[] raw = new byte[src.PixelWidth * src.PixelHeight * 4];
+                src.CopyPixels(raw, src.PixelWidth * 4, 0);
+                p = new Pixels(raw, src.PixelWidth, src.PixelHeight).Shrink(new Rectangle(0, 0, src.PixelWidth, src.PixelHeight), item.Width * Fine, item.Height * Fine);
             }
             catch { return null; } // No connection, or Windows cannot open this kind of picture: the player is asked instead
             lock (_pictures) _pictures[item.Id] = p;

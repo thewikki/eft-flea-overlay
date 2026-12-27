@@ -97,7 +97,6 @@ namespace TarkovOverlay
             int unread = _stash.Add(Quests.Current, shot, path);
             string note = "Last screenshot: " + CountText(shot.Items.Count, "item") + " read" + (shot.Box != null ? " in " + shot.Box.Name : "") + ".";
             if (shot.Problem != null) note += " " + shot.Problem;
-            if (unread > 0) note += " " + CountText(unread, "square") + " could not be read. If something covered them, such as the name under your mouse, take that part again.";
             if (shot.StacksMissed > 0) note += " The size of " + CountText(shot.StacksMissed, "stack") + " could not be read and counts as 1.";
             SetStashNote(note, shot.Problem != null || unread > 0 || shot.StacksMissed > 0);
         }
@@ -261,6 +260,7 @@ namespace TarkovOverlay
             if (p.UpdatedUtc.HasValue) seen += "Updated " + p.UpdatedUtc.Value.ToLocalTime().ToString("MMM d HH:mm") + ".";
             AddItemNote(seen, TextMutedBrush);
             if (_stashNote.Length > 0) AddItemNote(_stashNote, _stashNoteBad ? AppleOrangeBrush : TextMutedBrush);
+            if (p.Unread != null && p.Unread.Count > 0) AddItemNote("⚠ " + CountText(p.Unread.Count, "square") + " could not be read and " + (p.Unread.Count == 1 ? "is" : "are") + " not counted: " + SquareNames(p.Unread) + ". Take a picture of that part again with your mouse outside the stash.", AppleOrangeBrush);
             int cut = p.Items.FindAll(delegate(StashItem i) { return i.Cut && i.Fir == "unsure"; }).Count;
             if (cut > 0) AddItemNote(CountText(cut, "item") + (cut == 1 ? " was" : " were") + " cut off at the bottom of a picture. Answer below, or take one that shows them completely.", TextMutedBrush);
             _bottomListPanel.Children.Add(CreateStashAreas(p));
@@ -280,6 +280,16 @@ namespace TarkovOverlay
             }
             foreach (StashLine l in rest) _bottomListPanel.Children.Add(CreateStashRow(l));
             if (ask.Count + rest.Count == 0) AddItemNote("Nothing in your stash is called \"" + _stashSearchQuery + "\".", TextSecondaryBrush);
+        }
+
+        // "row 4 column 5, row 6 column 5"
+        private static string SquareNames(List<int> squares)
+        {
+            List<int> s = new List<int>(squares);
+            s.Sort();
+            List<string> parts = new List<string>();
+            foreach (int i in s) if (parts.Count < 6) parts.Add("row " + (i / 10 + 1) + " column " + (i % 10 + 1));
+            return string.Join(", ", parts) + (s.Count > 6 ? " and " + (s.Count - 6) + " more" : "");
         }
 
         // "1-13, 40-52"

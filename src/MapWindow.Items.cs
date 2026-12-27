@@ -411,7 +411,7 @@ namespace TarkovOverlay
             bool steps = n.Count > 1 && n.Count <= 100;
             if (steps) sp.Children.Add(CreateStepButton("−", n, have - 1, have > stash));
 
-            string count = n.Count == 1 ? "" : steps ? " " + have + "/" + n.Count : " " + n.Count.ToString("N0");
+            string count = " " + have.ToString("N0") + "/" + n.Count.ToString("N0");
             Button box = CreateInlineTextButton((full ? "☑" : "☐") + count, 12, FontWeights.SemiBold);
             box.Foreground = full ? AppleGreenBrush : have > 0 ? AppleOrangeBrush : TextSecondaryBrush;
             box.MinWidth = steps ? 46 : 20;
@@ -495,8 +495,8 @@ namespace TarkovOverlay
             return "Keep " + CountToKeep(itemId).ToString("N0") + " for " + list;
         }
 
-        // In the Tasks list: how many of the quest's items are ready; opens them in the Items tab
-        private Button CreateQuestItemsButton(string questId)
+        // In the Tasks list: how many of the quest's items are ready; opens the quest's details
+        private Button CreateQuestItemsButton(string questId, string taskKey)
         {
             QuestInfo q;
             if (string.IsNullOrEmpty(questId) || !_activeMap.Quests.TryGetValue(questId, out q) || q.Items.Count == 0 || Quests.StatusOf(questId) == "done") return null;
@@ -506,7 +506,7 @@ namespace TarkovOverlay
             b.Foreground = ready == q.Items.Count ? AppleGreenBrush : AppleBlueBrush;
             b.Margin = new Thickness(8, 0, 0, 0);
             b.ToolTip = "See the items this quest needs and mark the ones you have";
-            b.Click += delegate(object s, RoutedEventArgs e) { e.Handled = true; OpenItemsTab(q.Name); };
+            b.Click += delegate(object s, RoutedEventArgs e) { e.Handled = true; ToggleTaskDetails(taskKey); };
             return b;
         }
     }

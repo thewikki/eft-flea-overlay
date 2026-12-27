@@ -168,6 +168,9 @@ namespace TarkovOverlay
         public bool HideFinishedQuests { get; set; } // In the Items list
         public List<string> LootTypes { get; set; } // Container kinds shown by the loot layer
 
+        public bool LootNearMe { get; set; }      // All loot in view while zoomed in on your position
+        public bool ScavExtractsOnMap { get; set; } // Also while the list shows only PMC extracts
+
         public OverlayState()
         {
             Left = 24;
@@ -183,6 +186,8 @@ namespace TarkovOverlay
             PinnedTasks = new List<string>();
             RecentSearches = new List<string>();
             RememberButtons = true;
+            LootNearMe = true;
+            ScavExtractsOnMap = true;
             LayersOn = new List<string> { "mines" };
             LootTypes = new List<string>
             {

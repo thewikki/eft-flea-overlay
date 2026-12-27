@@ -43,6 +43,8 @@ Quests without an exact spot, such as "eliminate Scavs on Customs", are in the l
 
 A quest that can be done at any of several places is one line in the list, for example `2 POSSIBLE PLACES`; the map still shows each place, and a route uses the one that suits it best. Quests that exist once for BEAR and once for USEC show your side's version as soon as one of them is started or finished.
 
+`Details` on a quest opens everything it needs: the steps, and each item with its picture, how many you have of how many (`1/2`), whether it must be found in raid, and what your stash screenshots show. The number on the `Tasks` tab is the number of quest lines with the chosen filter.
+
 ### One route for several quests
 
 Click `+` beside every quest you want to do in this raid. The map shows the shortest order from where you are (after a raid screenshot) past all of them to an extract, with numbered stops. The extract is the best one for the route; click another one on the map or under `Extracts` to end there instead. A quest that wants you to use a certain extract is always the last stop. `Done` goes on to the next stop, and finished quests leave the route by themselves. Distances are straight lines: walls, fences and minefields are not taken into account.
@@ -51,7 +53,7 @@ Click `+` beside every quest you want to do in this raid. The map shows the shor
 
 Open the drawer and choose `Items` to search any item: its lowest Flea price, the best trader, and every quest that needs it. Finished quests stay in the list crossed out; `Finished quests: shown` hides them. You can search a quest's name too. With an empty search box the list shows all quests that need items, active ones first.
 
-Tick the box when you have the items, or use `−` and `+` for part of them. This works for quests you have not started. Marks are kept for each character, and the price popup says `Keep 3 for Shortage` until you have them. `Items 1/3` in the `Tasks` list opens that quest here. "Sell any items" objectives are left out, because they accept thousands of items.
+Tick the box when you have the items, or use `−` and `+` for part of them. This works for quests you have not started. Marks are kept for each character, and the price popup says `Keep 3 for Shortage` until you have them. `Items 1/3` in the `Tasks` list opens that quest's details. "Sell any items" objectives are left out, because they accept thousands of items.
 
 ## UN spawns
 
@@ -61,13 +63,19 @@ Tick the box when you have the items, or use `−` and `+` for part of them. Thi
 
 `Loot` marks where containers can be. Open the drawer and choose `Loot` to pick the kinds: safes, weapon boxes, caches, PC blocks and so on. These are fixed places from tarkov.dev, not what is inside them. While loot or UN spawns are shown, a legend at the top left explains the marks; click `Legend` to fold it away or bring it back.
 
+`Near me` is on by default: after a raid screenshot, all kinds of loot are shown in the part of the map you are zoomed in on, even while loot is off for the whole map. Turn it off in the `Loot` tab.
+
 ## This raid's extracts
+
+Scav extracts are on the map too, marked `SCAV`. The closest extract and routes leave them out; `Scav on map` under `Extracts` hides them.
 
 When the countdown before a raid starts, the overlay looks at the right side of the game screen about once a second, for up to 50 seconds, until it has read Tarkov's extract list. It works with the price checker off. The map then shows only those extracts (`This raid`; `PMC`, `Scav` and `All` bring the others back). If the list was missed, press `O` in game to show it and take a Tarkov screenshot while it is visible. Matching uses English names. Extracts that Tarkov lists in red (such as "Hostile to UN Force") are marked `HOSTILE TO YOU`. This is what the list said when it was read; if it changes during the raid, press `O` and take a screenshot again.
 
 On the map, `MONEY`, `KEY` or `KEYCARD` beside an extract's name tells you to bring that. Under each extract is what it needs: a key, a flare, money, a switch, no backpack. These notes come from the Escape from Tarkov wiki and can be out of date after a patch. Pick an extract to see its switches (blue `⚡`). Orange diamonds are transits to other maps.
 
 After a raid screenshot, a dotted green line leads from you to the closest extract shown that is not hostile. Pick another extract or a task for a route to that one.
+
+A map locks when a raid starts and unlocks when it ends. If it is still locked in the main menu, open the map list and click `I'm in the main menu: unlock`. Picking a map in the menu is only a preview.
 
 ## Keys
 
@@ -88,6 +96,8 @@ Take a Tarkov screenshot of your character screen (`GEAR`) outside a raid. The o
 - 1440p and 4K are read best. At 1080p a few items can be missed.
 
 Tarkov's own files, memory and network are not used, only the screenshot.
+
+Keep your mouse outside the stash when you take the picture: the name that Tarkov shows under it hides other items. The item under the mouse is still counted by that name, and squares that could not be read are listed until you take that part again.
 
 ## Screenshots
 

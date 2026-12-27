@@ -12,6 +12,7 @@ namespace TarkovOverlay
         public List<StashBox> Boxes { get; set; }
         public int Rows { get; set; }           // Height of the whole stash
         public List<int> RowsSeen { get; set; }
+        public List<int> Unread { get; set; }    // Squares that hold something unknown: row * 10 + column
         public int NextBox { get; set; }
         public DateTime? UpdatedUtc { get; set; }
         public DateTime? ClearedUtc { get; set; } // Older screenshots are not read again
@@ -22,6 +23,7 @@ namespace TarkovOverlay
             Items = new List<StashItem>();
             Boxes = new List<StashBox>();
             RowsSeen = new List<int>();
+            Unread = new List<int>();
             Files = new List<string>();
             NextBox = 1;
         }
@@ -169,12 +171,16 @@ namespace TarkovOverlay
             for (int r = first; r <= last; r++) if (!p.RowsSeen.Contains(r)) p.RowsSeen.Add(r);
             p.RowsSeen.RemoveAll(delegate(int r) { return r >= p.Rows; });
 
+            p.Unread.RemoveAll(delegate(int s) { return s / Columns >= first && s / Columns <= last; });
             int unknown = 0;
             foreach (int s in shot.Unread)
             {
                 int x = s % Columns, y = s / Columns + shift;
-                if (!shot.Hanging.Contains(s) && !p.Items.Exists(delegate(StashItem i) { return i.Area == "stash" && x >= i.X && x < i.X + i.W && y >= i.Y && y < i.Y + i.H; })) unknown++;
+                if (shot.Hanging.Contains(s) || p.Items.Exists(delegate(StashItem i) { return i.Area == "stash" && x >= i.X && x < i.X + i.W && y >= i.Y && y < i.Y + i.H; })) continue;
+                unknown++;
+                if (!p.Unread.Contains(y * Columns + x)) p.Unread.Add(y * Columns + x);
             }
+            p.Unread.RemoveAll(delegate(int s) { return s / Columns >= p.Rows || p.Items.Exists(delegate(StashItem i) { return i.Area == "stash" && s % Columns >= i.X && s % Columns < i.X + i.W && s / Columns >= i.Y && s / Columns < i.Y + i.H; }); });
             return unknown;
         }
 

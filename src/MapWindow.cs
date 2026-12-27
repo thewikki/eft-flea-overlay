@@ -69,6 +69,9 @@ namespace TarkovOverlay
         private string _liveRaidMapNormalizedName;
         private string _detectReason = "";
         private bool _mapLocked;
+        private bool _inRaid;     // Seen in the log or from a screenshot
+        private bool _pickedMap;  // Chosen by hand in the menu, so the next screenshot belongs to it
+        private Button _unlockBtn;
         private DateTime? _lastPinUtc;
         private ScreenshotLocation _lastLocation;
         private List<ScreenshotLocation> _raidTrail = new List<ScreenshotLocation>();
@@ -77,6 +80,8 @@ namespace TarkovOverlay
         private MapKey _selectedKey;
         internal QuestProgress Quests;
         private bool _showLootLayer;
+        private List<string> _lootNearDrawn = new List<string>(); // For the legend
+        private Button _lootNearBtn, _scavExtractsBtn;
         private Button _layerLootBtn;
         private Border _legend;
         private StackPanel _legendPanel;
@@ -111,6 +116,9 @@ namespace TarkovOverlay
         private TarkovMapData _raidExtractsMap;
         private string _taskFilter = "todo";          // "todo", "active", "all", "quest_item", "pinned"
         private string _taskSearchQuery = "";
+        private System.Windows.Threading.DispatcherTimer _searchTimer;
+        private ScrollViewer _listScroller;
+        private int _listRun; // Goes up when the list is made again
 
         private bool _showTasksLayer; // Tasks and bosses start hidden to keep the map clear
         private bool _showBossesLayer;
@@ -534,6 +542,8 @@ namespace TarkovOverlay
             if (string.IsNullOrEmpty(normalizedMapName)) return;
             _liveRaidMapNormalizedName = normalizedMapName;
             _mapLocked = true;
+            _inRaid = true;
+            _pickedMap = false;
             _detectReason = "EFT RAID LOG";
 
             bool changedMap = false;
@@ -608,6 +618,8 @@ namespace TarkovOverlay
         {
             ClearRaidExtracts();
             _mapLocked = false;
+            _inRaid = false;
+            _pickedMap = false;
             _liveRaidMapNormalizedName = null;
             _lastLocation = null;
             _lastPinUtc = null;
@@ -627,7 +639,7 @@ namespace TarkovOverlay
             if (_maps != null && _maps.Count > 0)
             {
                 TarkovMapData resolved = MapDataService.ResolveMapForScreenshot(
-                    _maps, _activeMap, _mapLocked, _lastPinUtc,
+                    _maps, _activeMap, _mapLocked || _pickedMap, _lastPinUtc,
                     loc.X, loc.Y, loc.Z, out switchedMap, out reason);
 
                 if (resolved != null)
@@ -635,6 +647,7 @@ namespace TarkovOverlay
                     _activeMap = resolved;
                     _liveRaidMapNormalizedName = resolved.NormalizedName;
                     _detectReason = reason;
+                    _inRaid = true;
                     _mapLocked = true; // Lock onto this raid map so moving mid-raid NEVER jumps maps!
                     _state.SelectedMapName = resolved.Name;
                     StateStore.Save(_state);
@@ -1007,7 +1020,11 @@ namespace TarkovOverlay
             {
                 e.Handled = true;
                 _mapLocked = !_mapLocked;
-                if (!_mapLocked) _lastPinUtc = null;
+                if (!_mapLocked)
+                {
+                    OnRaidEndedFromLog();
+                    return;
+                }
                 UpdateControlsAppearance();
                 UpdateLiveIndicatorsAndBanner();
             };
@@ -1105,6 +1122,17 @@ namespace TarkovOverlay
 
             _mapPopoverGrid = new UniformGrid { Columns = 2 };
             popStack.Children.Add(_mapPopoverGrid);
+            _unlockBtn = CreateInlineTextButton("I'm in the main menu: unlock", 11, FontWeights.SemiBold);
+            _unlockBtn.Foreground = AppleOrangeBrush;
+            _unlockBtn.HorizontalAlignment = HorizontalAlignment.Center;
+            _unlockBtn.Margin = new Thickness(0, 7, 0, 0);
+            _unlockBtn.ToolTip = "Ends the raid for the map: your position and this raid's extracts go. The next raid locks its map again by itself";
+            _unlockBtn.Click += delegate
+            {
+                OnRaidEndedFromLog();
+                CloseMapPopover();
+            };
+            popStack.Children.Add(_unlockBtn);
 
             _mapPopoverBorder.Child = popStack;
             return _mapPopoverBorder;
@@ -1685,6 +1713,16 @@ namespace TarkovOverlay
 
             // Extract inline text filters: This raid (once read) · PMC · Scav · All
             _extractFilterPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            _scavExtractsBtn = CreateInlineTextButton("Scav on map: ON", 10.5, FontWeights.SemiBold);
+            _scavExtractsBtn.ToolTip = "Show Scav extracts on the map too. The closest extract and routes leave them out";
+            _scavExtractsBtn.Margin = new Thickness(0, 0, 14, 0);
+            _scavExtractsBtn.Click += delegate
+            {
+                _state.ScavExtractsOnMap = !_state.ScavExtractsOnMap;
+                StateStore.Save(_state);
+                RefreshMapAndLists();
+            };
+            _extractFilterPanel.Children.Add(_scavExtractsBtn);
             string[][] exFilters = new string[][]
             {
                 new string[] { "raid", "This raid" },
@@ -1739,6 +1777,16 @@ namespace TarkovOverlay
             _lootPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
             _lootToggleBtn = CreateInlineTextButton("On map: OFF", 10.5, FontWeights.SemiBold);
             _lootToggleBtn.Click += delegate { ToggleLootLayer(); };
+            _lootNearBtn = CreateInlineTextButton("Near me: ON", 10.5, FontWeights.SemiBold);
+            _lootNearBtn.ToolTip = "After a raid screenshot, show every kind of loot in the part of the map you are zoomed in on";
+            _lootNearBtn.Click += delegate
+            {
+                _state.LootNearMe = !_state.LootNearMe;
+                StateStore.Save(_state);
+                RefreshMapAndLists();
+            };
+            _lootPanel.Children.Add(_lootNearBtn);
+            _lootPanel.Children.Add(CreateInlineDot());
             _lootPanel.Children.Add(_lootToggleBtn);
             _lootPanel.Children.Add(CreateInlineDot());
             Button lootAll = CreateInlineTextButton("All", 10.5, FontWeights.SemiBold);
@@ -1870,8 +1918,20 @@ namespace TarkovOverlay
                 bool empty = string.IsNullOrEmpty(_taskSearchBox.Text);
                 _taskSearchPlaceholder.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
                 _taskSearchClearBtn.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
-                RedrawMapCanvas();
-                RebuildBottomList();
+                // Once you stop typing for a moment, so that every letter appears at once
+                if (_searchTimer == null)
+                {
+                    _searchTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(120) };
+                    _searchTimer.Tick += delegate
+                    {
+                        _searchTimer.Stop();
+                        if (_activeBottomTab == "tasks" || _activeBottomTab == "keys") RedrawMapCanvas();
+                        if (_activeBottomTab == "tasks" && _tabTasksText != null && _activeMap != null) _tabTasksText.Text = string.Format("★ Tasks ({0})", CountTasks());
+                        RebuildBottomList();
+                    };
+                }
+                _searchTimer.Stop();
+                _searchTimer.Start();
             };
 
             searchInner.Children.Add(_taskSearchBox);
@@ -1884,7 +1944,7 @@ namespace TarkovOverlay
             _expandedSheetGrid.Children.Add(_taskSearchContainer);
 
             // 2.3 Scrollable Flat Hairline-Separated Rows
-            ScrollViewer scroller = new ScrollViewer
+            ScrollViewer scroller = _listScroller = new ScrollViewer
             {
                 MaxHeight = 290,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -1953,6 +2013,7 @@ namespace TarkovOverlay
         {
             if (_mapPopoverGrid == null) return;
             _mapPopoverGrid.Children.Clear();
+            _unlockBtn.Visibility = _mapLocked || _inRaid || !string.IsNullOrEmpty(_liveRaidMapNormalizedName) ? Visibility.Visible : Visibility.Collapsed;
 
             foreach (TarkovMapData m in _maps)
             {
@@ -2036,18 +2097,19 @@ namespace TarkovOverlay
                 {
                     bool changed = (_activeMap == null || !string.Equals(_activeMap.NormalizedName, captured.NormalizedName, StringComparison.OrdinalIgnoreCase));
                     _activeMap = captured;
-                    _mapLocked = true; // Selecting a map locks it so moving mid-raid stays on that map!
+                    _mapLocked = _inRaid; // In a raid it stays on that map; in the menu you are only looking
+                    _pickedMap = !_inRaid;
                     _selectedKey = null;
                     _selectedExtract = null;
                     _selectedTask = null;
                     if (changed && !string.Equals(_liveRaidMapNormalizedName, captured.NormalizedName, StringComparison.OrdinalIgnoreCase))
                     {
                         // User manually switched to a different map -> allow fresh pins on this map
-                        _liveRaidMapNormalizedName = captured.NormalizedName;
+                        _liveRaidMapNormalizedName = _inRaid ? captured.NormalizedName : null;
                         _lastLocation = null;
                         _lastPinUtc = null;
                         _raidTrail.Clear();
-                        _detectReason = "MANUAL LOCK";
+                        _detectReason = _inRaid ? "MANUAL LOCK" : "";
                     }
                     _state.SelectedMapName = captured.Name;
                     StateStore.Save(_state);
@@ -2113,6 +2175,8 @@ namespace TarkovOverlay
                 _tabLootText.FontWeight = onLootTab ? FontWeights.Bold : FontWeights.SemiBold;
                 _tabLootUnderline.Background = onLootTab ? LootGoldBrush : Brushes.Transparent;
                 _lootPanel.Visibility = onLootTab ? Visibility.Visible : Visibility.Collapsed;
+                _lootNearBtn.Content = _state.LootNearMe ? "Near me: ON" : "Near me: OFF";
+                _lootNearBtn.Foreground = _state.LootNearMe ? LootGoldBrush : TextMutedBrush;
                 _lootToggleBtn.Content = _showLootLayer ? "On map: ON" : "On map: OFF";
                 _lootToggleBtn.Foreground = _showLootLayer ? LootGoldBrush : TextMutedBrush;
             }
@@ -2142,7 +2206,7 @@ namespace TarkovOverlay
                     : "Search tasks, quest items, or buildings (e.g. dorms, watch, mole, gas)...";
                 _taskSearchBox.ToolTip = null;
             }
-            int taskCount = (_activeMap != null) ? CountTasks(false) : 0;
+            int taskCount = (_activeMap != null) ? CountTasks() : 0;
             int exCount = (_activeMap != null) ? _activeMap.Extracts.Count : 0;
 
             if (_tabExtractsText != null)
@@ -2164,6 +2228,11 @@ namespace TarkovOverlay
             if (_taskFilterPanel != null) _taskFilterPanel.Visibility = onTasksTab ? Visibility.Visible : Visibility.Collapsed;
             if (_taskSearchContainer != null) _taskSearchContainer.Visibility = (onTasksTab || onKeysTab || onItemsTab || onStashTab) ? Visibility.Visible : Visibility.Collapsed;
 
+            if (_scavExtractsBtn != null)
+            {
+                _scavExtractsBtn.Content = _state.ScavExtractsOnMap ? "Scav on map: ON" : "Scav on map: OFF";
+                _scavExtractsBtn.Foreground = _state.ScavExtractsOnMap ? AppleCyanBrush : TextMutedBrush;
+            }
             foreach (KeyValuePair<string, Button> kv in _extractFilterButtons)
             {
                 if (kv.Key == "raid")
@@ -2836,7 +2905,15 @@ namespace TarkovOverlay
             DrawLoot(toCanvas, cw, ch);
             DrawUnSpawns(toCanvas, cw, ch);
             List<MapExtractPoint> visibleExtracts = GetFilteredExtracts();
+            AddScavExtracts(visibleExtracts);
             HashSet<string> labeledNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // Names keep clear of each other where they can
+            List<Rect> labels = new List<Rect>();
+            if (_extractFilter != "scav") foreach (MapExtractPoint t in _activeMap.Transits)
+            {
+                Point at = toCanvas(t.X, t.Z);
+                labels.Add(new Rect(Math.Min(at.X, cw - 10 - 5.4 * t.Name.Length) - 6, at.Y - 9, 5.4 * t.Name.Length + 24, 18));
+            }
 
             foreach (MapExtractPoint ex in visibleExtracts)
             {
@@ -2880,6 +2957,7 @@ namespace TarkovOverlay
                     };
                     label.Inlines.Add(new System.Windows.Documents.Run(ex.Name));
                     string needs = ExtractRules.TagFor(ex.Note);
+                    if (ex.Faction == "scav") label.Inlines.Add(new System.Windows.Documents.Run("  SCAV") { Foreground = TextSecondaryBrush, FontWeight = FontWeights.Bold });
                     if (needs.Length > 0) label.Inlines.Add(new System.Windows.Documents.Run("  " + needs) { Foreground = AppleYellowBrush, FontWeight = FontWeights.Bold });
                     Border lblBox = new Border
                     {
@@ -2894,6 +2972,16 @@ namespace TarkovOverlay
                     lblBox.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                     double lx = Math.Max(10, Math.Min(cw - lblBox.DesiredSize.Width - 10, p.X + 7));
                     double ly = Math.Max(topPad + 2, Math.Min(ch - bottomPad - 18, p.Y - 9));
+                    double wide = lblBox.DesiredSize.Width, high = lblBox.DesiredSize.Height;
+                    foreach (Point o in new Point[] { new Point(lx, ly), new Point(p.X - 7 - wide, ly), new Point(lx, ly + 15), new Point(lx, ly - 15), new Point(p.X - 7 - wide, ly + 15), new Point(p.X - 7 - wide, ly - 15) })
+                    {
+                        Rect r = new Rect(o.X, o.Y, wide, high);
+                        if (o.X < 4 || o.X + wide > cw - 4 || labels.Exists(delegate(Rect l) { return l.IntersectsWith(r); })) continue;
+                        lx = o.X;
+                        ly = o.Y;
+                        break;
+                    }
+                    labels.Add(new Rect(lx, ly, wide, high));
                     Canvas.SetLeft(lblBox, lx);
                     Canvas.SetTop(lblBox, ly);
                     _mapCanvas.Children.Add(lblBox);
@@ -3104,6 +3192,17 @@ namespace TarkovOverlay
 
         // ==================== EXPANDED SHEET LISTS (EXTRACTS / TASKS) ====================
 
+        // One that is also a PMC extract on the map already is not drawn twice
+        private void AddScavExtracts(List<MapExtractPoint> shown)
+        {
+            if (!_state.ScavExtractsOnMap) return;
+            foreach (MapExtractPoint ex in _activeMap.Extracts)
+            {
+                if (ex.Faction != "scav" || shown.Contains(ex)) continue;
+                if (!shown.Exists(delegate(MapExtractPoint o) { return Dist2D(o.X, o.Z, ex.X, ex.Z) < 12 && o.Name == ex.Name; })) shown.Add(ex);
+            }
+        }
+
         private List<MapExtractPoint> GetFilteredExtracts()
         {
             List<MapExtractPoint> list = new List<MapExtractPoint>();
@@ -3133,6 +3232,7 @@ namespace TarkovOverlay
         {
             if (_bottomListPanel == null) return;
             _bottomListPanel.Children.Clear();
+            _listRun++;
             if (_activeMap == null) return;
 
             if (_activeBottomTab == "tasks")
@@ -3173,15 +3273,19 @@ namespace TarkovOverlay
             return k.OpensForQuests.Exists(QuestNeeded) || k.HandInQuests.Exists(QuestNeeded);
         }
 
-        private int CountTasks(bool activeOnly)
+        // The lines that the Tasks list has with the chosen filter
+        private int CountTasks()
         {
             HashSet<string> keys = new HashSet<string>();
-            foreach (MapTaskSpot ts in _activeMap.Tasks)
-            {
-                string status = Quests.StatusOf(ts.QuestId);
-                if (activeOnly ? status == "active" : status != "done") keys.Add(ts.UniqueKey);
-            }
+            foreach (MapTaskSpot ts in FilterTasks(_activeMap.Tasks)) keys.Add(ts.UniqueKey);
+            foreach (MapTaskSpot ts in AnyMapTasksToList()) keys.Add(ts.UniqueKey);
             return keys.Count;
+        }
+
+        // Quests for any map only while you have them, or when you search for one
+        private List<MapTaskSpot> AnyMapTasksToList()
+        {
+            return FilterTasks(_activeMap.AnyMapTasks).FindAll(delegate(MapTaskSpot t) { return _taskSearchQuery.Length > 0 || Quests.StatusOf(t.QuestId) == "active"; });
         }
 
         private UIElement CreateQuestHeader()
@@ -3351,11 +3455,13 @@ namespace TarkovOverlay
 
         private void DrawLoot(Func<double, double, Point> toCanvas, double cw, double ch)
         {
-            if (!_showLootLayer) return;
+            bool near = LootNearNow();
+            List<string> drawn = new List<string>();
             double r = _zoom >= 3 ? 4.5 : 3;
             foreach (MapLootGroup g in _activeMap.Loot)
             {
-                if (!_state.LootTypes.Contains(g.Name)) continue;
+                if (!near && !(_showLootLayer && _state.LootTypes.Contains(g.Name))) continue;
+                int inView = 0;
                 // One shape per kind keeps dragging smooth with more than a thousand containers
                 StreamGeometry geo = new StreamGeometry { FillRule = FillRule.Nonzero };
                 using (StreamGeometryContext c = geo.Open())
@@ -3364,11 +3470,14 @@ namespace TarkovOverlay
                     {
                         Point p = toCanvas(w.X, w.Z);
                         if (p.X < -10 || p.X > cw + 10 || p.Y < -10 || p.Y > ch + 10) continue;
+                        inView++;
                         c.BeginFigure(new Point(p.X - r, p.Y), true, true);
                         c.ArcTo(new Point(p.X + r, p.Y), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
                         c.ArcTo(new Point(p.X - r, p.Y), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
                     }
                 }
+                if (inView == 0) continue;
+                drawn.Add(g.Name);
                 geo.Freeze();
                 _mapCanvas.Children.Add(new System.Windows.Shapes.Path
                 {
@@ -3380,6 +3489,15 @@ namespace TarkovOverlay
                     ToolTip = g.Name
                 });
             }
+            if (!near) drawn.Clear();
+            if (string.Join("|", drawn) == string.Join("|", _lootNearDrawn)) return;
+            _lootNearDrawn = drawn;
+            RefreshLegend();
+        }
+
+        private bool LootNearNow()
+        {
+            return _state.LootNearMe && _zoom >= 1.5 && HasLivePositionOnActiveMap();
         }
 
         private UIElement BuildLegend()
@@ -3409,11 +3527,11 @@ namespace TarkovOverlay
             _legendPanel.Children.Clear();
             List<SolidColorBrush> colors = new List<SolidColorBrush>();
             List<string> names = new List<string>();
-            if (_showLootLayer && _activeMap != null)
+            if (_activeMap != null)
             {
                 foreach (MapLootGroup g in _activeMap.Loot)
                 {
-                    if (!_state.LootTypes.Contains(g.Name)) continue;
+                    if (!_lootNearDrawn.Contains(g.Name) && !(_showLootLayer && _state.LootTypes.Contains(g.Name))) continue;
                     SolidColorBrush color = LootBrush(g.Name);
                     int i = colors.IndexOf(color);
                     if (i < 0)
@@ -3954,8 +4072,7 @@ namespace TarkovOverlay
                 return string.Compare(a.TaskName, b.TaskName, StringComparison.OrdinalIgnoreCase);
             });
 
-            // Quests for any map only while you have them, or when you search for one
-            List<MapTaskSpot> anywhere = OnePerTask(FilterTasks(_activeMap.AnyMapTasks), places).FindAll(delegate(MapTaskSpot t) { return _taskSearchQuery.Length > 0 || Quests.StatusOf(t.QuestId) == "active"; });
+            List<MapTaskSpot> anywhere = OnePerTask(AnyMapTasksToList(), places);
             anywhere.Sort(delegate(MapTaskSpot a, MapTaskSpot b) { return string.Compare(a.TaskName, b.TaskName, StringComparison.OrdinalIgnoreCase); });
             int here = items.Count;
             items.AddRange(anywhere);
@@ -3972,7 +4089,7 @@ namespace TarkovOverlay
                 return;
             }
 
-            for (int i = 0; i < items.Count; i++)
+            Action<int> addRow = delegate(int i)
             {
                 if (i == here) AddItemHeading("ON ANY MAP");
                 MapTaskSpot ts = items[i];
@@ -3992,7 +4109,7 @@ namespace TarkovOverlay
                     BorderBrush = isLast ? Brushes.Transparent : RowHairlineBrush,
                     BorderThickness = new Thickness(0, 0, 0, isLast ? 0 : 1),
                     Padding = new Thickness(0, 6.5, 8, 6.5),
-                    Cursor = ts.NoPlace ? Cursors.Arrow : Cursors.Hand,
+                    Cursor = Cursors.Hand,
                     ToolTip = ts.NoPlace ? ts.ObjectiveText : null
                 };
                 SolidColorBrush capturedRestBg = restBg;
@@ -4000,7 +4117,11 @@ namespace TarkovOverlay
                 row.MouseLeave += delegate { row.Background = capturedRestBg; };
                 row.MouseLeftButtonUp += delegate
                 {
-                    if (captured.NoPlace) return;
+                    if (captured.NoPlace)
+                    {
+                        ToggleTaskDetails(captured.UniqueKey);
+                        return;
+                    }
                     _selectedKey = null;
                     _selectedExtract = null;
                     _selectedTask = captured;
@@ -4023,6 +4144,9 @@ namespace TarkovOverlay
                 rowHost.Children.Add(accentBar);
 
                 DockPanel dock = new DockPanel();
+                Button moreBtn = CreateTaskDetailsButton(ts);
+                DockPanel.SetDock(moreBtn, Dock.Right);
+                dock.Children.Add(moreBtn);
 
                 // Right side: distance & turn direction from YOU
                 if (hasPos && !ts.NoPlace)
@@ -4072,6 +4196,9 @@ namespace TarkovOverlay
                 StackPanel topLine = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                 topLine.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = accent, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
                 topLine.Children.Add(new TextBlock { Text = ts.TaskName, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush });
+                QuestInfo info;
+                _activeMap.Quests.TryGetValue(ts.QuestId, out info);
+                if (info != null && !string.IsNullOrEmpty(info.Trader)) topLine.Children.Add(new TextBlock { Text = "  " + info.Trader, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = AppleGreenBrush, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Gives this quest" });
 
                 if (!string.IsNullOrEmpty(ts.QuestItemName))
                 {
@@ -4097,14 +4224,13 @@ namespace TarkovOverlay
                 }
 
                 string extra = places[ts.UniqueKey] > 1 ? "  " + places[ts.UniqueKey] + " POSSIBLE PLACES" : "";
-                QuestInfo info;
-                if (_activeMap.Quests.TryGetValue(ts.QuestId, out info) && !string.IsNullOrEmpty(info.Side) && !_activeMap.Tasks.Exists(delegate(MapTaskSpot o) { return o.UniqueKey == captured.UniqueKey && o.QuestId != captured.QuestId; })) extra += "  " + info.Side + " ONLY";
+                if (info != null && !string.IsNullOrEmpty(info.Side) && !_activeMap.Tasks.Exists(delegate(MapTaskSpot o) { return o.UniqueKey == captured.UniqueKey && o.QuestId != captured.QuestId; })) extra += "  " + info.Side + " ONLY";
                 if (extra.Length > 0) topLine.Children.Add(new TextBlock { Text = extra, FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = TextSecondaryBrush, VerticalAlignment = VerticalAlignment.Center, ToolTip = places[ts.UniqueKey] > 1 ? "You can do this at any of them. Distance and route use the best one." : null });
                 if (Quests.StatusOf(ts.QuestId) == "active")
                 {
                     topLine.Children.Add(new TextBlock { Text = "  ACTIVE", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = AppleOrangeBrush, VerticalAlignment = VerticalAlignment.Center });
                 }
-                Button itemsBtn = CreateQuestItemsButton(ts.QuestId);
+                Button itemsBtn = CreateQuestItemsButton(ts.QuestId, ts.UniqueKey);
                 if (itemsBtn != null) topLine.Children.Add(itemsBtn);
                 textCol.Children.Add(topLine);
                 if (!string.IsNullOrEmpty(ts.ObjectiveText))
@@ -4121,9 +4247,21 @@ namespace TarkovOverlay
                 dock.Children.Add(textCol);
 
                 rowHost.Children.Add(dock);
-                row.Child = rowHost;
+                StackPanel whole = new StackPanel();
+                whole.Children.Add(rowHost);
+                if (_openTasks.Contains(ts.UniqueKey)) whole.Children.Add(CreateTaskDetails(ts));
+                row.Child = whole;
                 _bottomListPanel.Children.Add(row);
-            }
+            };
+            AddRows(0, 40 + (int)(_listScroller.VerticalOffset / 25), items.Count, addRow, _listRun);
+        }
+
+        // A long list appears in parts, and typing or clicking goes first
+        private void AddRows(int from, int to, int count, Action<int> addRow, int run)
+        {
+            for (int i = from; i < to && i < count; i++) addRow(i);
+            if (to >= count) return;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(delegate { if (run == _listRun) AddRows(to, to + 25, count, addRow, run); }));
         }
 
         // ==================== GEOMETRY & COMPASS HELPERS ====================
