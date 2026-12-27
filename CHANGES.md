@@ -1,0 +1,50 @@
+# What this version adds
+
+This is jordan01236's version of [Mattizzle360/eft-flea-overlay](https://github.com/Mattizzle360/eft-flea-overlay). Everything below was added on top of the original. Each row lists its commits and the files to look at, so parts can be taken over one by one.
+
+Rows marked **PR** are also in [pull request #1](https://github.com/Mattizzle360/eft-flea-overlay/pull/1); the others are only here.
+
+## Prices and basics
+
+| Change | Commits | Main files | |
+|---|---|---|---|
+| Prices compared after the Flea fee, scanning only while Tarkov is in front, unclear item names rejected | 9ed71ce | `ItemMatcher.cs`, `OverlayWindow.cs`, `TarkovApiService.cs` | PR |
+| .NET 10, one exe that needs no .NET installed; minimize button, price checker switch, map drag and zoom | ad454d4 | `TarkovOverlay.csproj`, `build.ps1`, `MapWindow.cs` | PR |
+| Memory given back after loading | 62a4aca | `MemoryTrim.cs` | PR |
+
+## Map
+
+| Change | Commits | Main files | |
+|---|---|---|---|
+| Drag the window by the whole top bar, resize it, zoom to yourself after a screenshot, tasks and bosses hidden at first, blue trail removed | 022d2ef, 2025b6e, f55fe70, 892a379, 9639cf0 | `MapWindow.cs` | PR |
+| This raid's own extracts read from the screen, dotted line to the closest one | fc420f7 | `ExtractListReader.cs` | PR |
+| Keys list: rooms, lock positions and quests | d57a1da | `MapDataService.cs`, `MapWindow.cs` | PR |
+| Loot layer and legend, transits, what each extract needs, Labyrinth, Terminal and Icebreaker | bf1b7db, d8fb7aa | `ExtractRules.cs`, `MapDataService.cs` | |
+| UN spawn places | aafa37c, f9af9b3, 3f34718 | `MapDataService.cs`, `MapWindow.cs` | |
+| `MONEY` / `KEY` / `KEYCARD` beside extract names | f789a9e | `ExtractRules.cs` | |
+| Loot near you, Scav extracts on every map, unlock button | 9edda79 | `MapWindow.cs` | |
+
+## Quests and items
+
+| Change | Commits | Main files | |
+|---|---|---|---|
+| Quest progress from Tarkov's logs, for each character | bf1b7db | `QuestProgress.cs`, `TarkovLogWatcher.cs` | |
+| Items tab: prices and which quests need an item; map buttons remembered | eba06bd | `MapWindow.Items.cs` | |
+| Tabs on the bottom bar, quests without a map spot in the list | 007e7f4 | `MapWindow.cs`, `MapDataService.cs` | |
+| One route past several quests to an extract | 6fdb554 | `RoutePlanner.cs`, `MapWindow.Route.cs` | |
+| Each quest step listed once | f789a9e | `MapWindow.cs` | |
+| Quest details with item pictures and have/need counts, trader names, faster search | 9edda79 | `MapWindow.Quest.cs` | |
+| Tasks list for all maps | a4b4c86 | `MapWindow.cs` | |
+
+## Stash
+
+| Change | Commits | Main files | |
+|---|---|---|---|
+| Stash tab read from your own screenshots: counts, value, found in raid, what quests need | 3868dd4, 0629c3e, 007e7f4, 9edda79, a4b4c86 | `StashReader.cs`, `StashStore.cs`, `MapWindow.Stash.cs` | |
+
+## Good to know
+
+- Most later parts build on earlier ones, and several commits hold more than one feature, so a plain cherry-pick can give conflicts in `MapWindow.cs`. The Stash, Items and quest details parts all need the quest progress part (bf1b7db).
+- Like the original, it only uses screenshots you take, what is on the screen, and Tarkov's log files. It never presses keys or touches the game.
+- What extracts need is typed in from the Escape from Tarkov Wiki (26 December 2026), so a game patch can make it outdated.
+- The stash reader was tested on real 2560x1440 screenshots; other sizes only on scaled ones.

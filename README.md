@@ -1,5 +1,7 @@
 # EFT Dynamic Island Price & Spawn Map Overlay
 
+> **This is jordan01236's version** of [Mattizzle360/eft-flea-overlay](https://github.com/Mattizzle360/eft-flea-overlay). [CHANGES.md](CHANGES.md) lists what was added, with the commits for each part.
+
 A lightweight, **100% external** Apple Dynamic Island–styled Windows companion overlay for **Escape from Tarkov** with two seamless features:
 
 1. **Dynamic Island Cursor Price Tooltip:** Hover over any sellable item (Flea Market or Trader) to see the live **most recent lowest Flea price** (with live `$` / `€` equivalents) vs the **highest offer across all 9 traders**, highlighted in **Apple Yellow** for items averaging **≥ 20,000 ₽ per 1×1 slot**.
