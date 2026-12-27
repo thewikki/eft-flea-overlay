@@ -16,7 +16,6 @@ namespace TarkovOverlay
 
     public static class TarkovApiService
     {
-        private const string BaseUrl = "https://json.tarkov.dev";
         private const string UsdItemId = "5696686a4bdc2da3298b456a";
         private const string EurItemId = "569668774bdc2da2298b4568";
         private const string MechanicTraderId = "5a7c2eca46aef81a7ca2145d";
@@ -130,14 +129,25 @@ namespace TarkovOverlay
                         double usdRate;
                         double eurRate;
                         Dictionary<string, string> translations;
-                        List<FleaItemResult> loaded = FetchCatalogIfModified(
-                            mode,
-                            existingEtag,
-                            existingTranslations,
-                            out newEtag,
-                            out usdRate,
-                            out eurRate,
-                            out translations);
+                        List<FleaItemResult> loaded;
+                        try
+                        {
+                            loaded = FetchCatalogIfModified(
+                                mode,
+                                existingEtag,
+                                existingTranslations,
+                                out newEtag,
+                                out usdRate,
+                                out eurRate,
+                                out translations);
+                        }
+                        catch (Exception)
+                        {
+                            if (existingItems == null) throw;
+                            // Keep the prices that were loaded before, and do not ask again right away
+                            lock (_lock) _catalogs[mode].LastCheckUtc = DateTime.UtcNow;
+                            return new CatalogRefreshResult { Changed = false, Items = existingItems };
+                        }
 
                         lock (_lock)
                         {
@@ -193,23 +203,16 @@ namespace TarkovOverlay
             translations = cachedTranslations;
 
 
-            string itemsUrl = BaseUrl + "/" + mode + "/items";
-            string enUrl = BaseUrl + "/" + mode + "/items_en";
 
             Task<string> enTask = null;
             if (translations == null || translations.Count == 0)
             {
-                enTask = Task.Run(delegate
-                {
-                    string ignoredEtag;
-                    bool ignoredNotMod;
-                    return Http.GetTextIfChanged(enUrl, null, out ignoredEtag, out ignoredNotMod);
-                });
+                enTask = Task.Run(delegate { return Http.GetData(mode, "items_en"); });
             }
 
             string newEtag;
             bool notModified;
-            string itemsJson = Http.GetTextIfChanged(itemsUrl, ifNoneMatchEtag, out newEtag, out notModified);
+            string itemsJson = Http.GetDataIfChanged(mode, "items", ifNoneMatchEtag, out newEtag, out notModified);
             if (notModified)
             {
                 return null;
@@ -267,6 +270,9 @@ namespace TarkovOverlay
                 offerFeeRate = GetRate(fleaMarket, "sellOfferFeeRate", offerFeeRate);
                 requirementFeeRate = GetRate(fleaMarket, "sellRequirementFeeRate", requirementFeeRate);
             }
+            // The flea market of the PvP season only takes euros
+            ArrayList currencies = fleaMarket != null && fleaMarket.ContainsKey("allowedCurrencies") ? fleaMarket["allowedCurrencies"] as ArrayList : null;
+            bool euros = currencies != null && currencies.Count == 1 && Convert.ToString(currencies[0]) == "EUR";
 
             Dictionary<string, FleaItemResult> byId = new Dictionary<string, FleaItemResult>(StringComparer.OrdinalIgnoreCase);
 
@@ -293,6 +299,7 @@ namespace TarkovOverlay
                 r.Avg24hPrice = GetInt(item, "avg24hPrice");
                 r.BasePrice = GetInt(item, "basePrice");
                 r.LastOfferCount = GetInt(item, "lastOfferCount");
+                if (euros) ReadEuroPrice(item, r, eurToRub);
                 r.LastScanUtc = ParseUtcDate(GetString(item, "lastScan"));
                 r.Width = Math.Max(1, GetInt(item, "width"));
                 r.Height = Math.Max(1, GetInt(item, "height"));
@@ -366,6 +373,16 @@ namespace TarkovOverlay
                 results.Add(r);
             }
 
+            // After a wipe nobody can sell on the season flea market for a while; a stray offer is not a price then
+            if (euros && results.FindAll(delegate(FleaItemResult r) { return r.FleaEuros > 0; }).Count < 50)
+            {
+                foreach (FleaItemResult r in results)
+                {
+                    r.FleaClosed = true;
+                    r.FleaEuros = r.LastLowPrice = r.FleaFeeRub = 0;
+                }
+            }
+
             // Sum default gun build Mechanic price ONLY for base guns (!IsPreset)
             foreach (KeyValuePair<string, object> kv in itemsMap)
             {
@@ -409,6 +426,27 @@ namespace TarkovOverlay
             }
 
             return results;
+        }
+
+        // In the season file only lastLowPrice is in euros; low24hPrice still holds rouble prices of the normal flea market.
+        // Before players could sell there, the only "offers" were the traders' own, which say nothing about what you can get.
+        private static void ReadEuroPrice(Dictionary<string, object> item, FleaItemResult r, double eurToRub)
+        {
+            int euros = r.LastLowPrice, traders = 0;
+            bool isTrader = false;
+            ArrayList offers = item.ContainsKey("buyFromTrader") ? item["buyFromTrader"] as ArrayList : null;
+            if (offers != null) foreach (object o in offers)
+            {
+                Dictionary<string, object> offer = o as Dictionary<string, object>;
+                if (offer == null || GetString(offer, "currency") != "EUR") continue;
+                traders++;
+                if (Math.Abs(GetInt(offer, "price") - euros) <= 1) isTrader = true;
+            }
+            if (isTrader && r.LastOfferCount <= traders) euros = 0;
+            r.FleaEuros = euros;
+            r.LastLowPrice = (int)Math.Min(int.MaxValue / 2, Math.Round(euros * eurToRub));
+            r.Low24hPrice = 0;
+            r.Avg24hPrice = 0;
         }
 
         private static void ReadGrid(Dictionary<string, object> item, FleaItemResult r)
@@ -496,9 +534,9 @@ namespace TarkovOverlay
             return fallback ?? "";
         }
 
-        private static string NormalizeMode(string gameMode)
+        internal static string NormalizeMode(string gameMode)
         {
-            return string.Equals(gameMode, "pve", StringComparison.OrdinalIgnoreCase) ? "pve" : "regular";
+            return gameMode == "pve" || gameMode == GameModes.Season ? gameMode : "regular";
         }
 
         private static string GetString(Dictionary<string, object> dict, string key)

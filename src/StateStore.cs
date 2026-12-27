@@ -37,7 +37,7 @@ namespace TarkovOverlay
                         if (loaded.Opacity < 0.30 || loaded.Opacity > 1.0) loaded.Opacity = 0.92;
                         if (loaded.Width < 320) loaded.Width = 400;
                         if (loaded.Height < 260) loaded.Height = 460;
-                        if (loaded.GameMode != "regular" && loaded.GameMode != "pve") loaded.GameMode = "regular";
+                        loaded.GameMode = TarkovApiService.NormalizeMode(loaded.GameMode);
                         if (loaded.HighlightPerSlotThreshold < 1000) loaded.HighlightPerSlotThreshold = 20000;
                         if (loaded.RecentSearches == null) loaded.RecentSearches = new List<string>();
                         if (loaded.LayersOn == null) loaded.LayersOn = new OverlayState().LayersOn;

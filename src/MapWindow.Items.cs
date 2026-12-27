@@ -225,8 +225,16 @@ namespace TarkovOverlay
             return item.IsPreset ? rank + 4 : rank;
         }
 
+        // Says so when tarkov.dev is down and the prices come from the last saved copy
+        private void AddSavedCopyNote()
+        {
+            DateTime? saved = Http.SavedCopyInUse(TarkovApiService.NormalizeMode(_state.GameMode), "items");
+            if (saved.HasValue) AddItemNote("tarkov.dev cannot be reached. These are its prices of " + saved.Value.ToLocalTime().ToString("MMM d HH:mm") + ".", AppleOrangeBrush);
+        }
+
         private void AddFoundItems(int questsFound)
         {
+            AddSavedCopyNote();
             if (_items == null || _itemsMode != _state.GameMode)
             {
                 AddItemNote(_itemsFailed ? "Prices could not be loaded. Trying again in a minute." : "Loading prices...", TextSecondaryBrush);
@@ -264,7 +272,8 @@ namespace TarkovOverlay
             bool valuable = item.BestPricePerSlot >= _state.HighlightPerSlotThreshold;
             prices.Children.Add(new TextBlock
             {
-                Text = item.HasFleaPrice ? "Flea " + Rub(item.FleaSellPrice) : item.IsFleaBanned ? "Not on the flea market" : "No flea offers",
+                Text = item.HasFleaPrice ? "Flea " + (item.FleaEuros > 0 ? "€" + item.FleaEuros.ToString("N0") + " ≈ " : "") + Rub(item.FleaSellPrice)
+                    : item.IsFleaBanned ? "Not on the flea market" : item.FleaClosed ? "Season flea not open yet" : "No flea offers",
                 FontSize = 11.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = !item.HasFleaPrice ? TextMutedBrush : valuable ? AppleYellowBrush : TextPrimaryBrush,

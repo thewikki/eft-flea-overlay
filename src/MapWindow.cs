@@ -3275,7 +3275,7 @@ namespace TarkovOverlay
         // One that is also a PMC extract on the map already is not drawn twice
         private void AddScavExtracts(List<MapExtractPoint> shown)
         {
-            if (!_state.ScavExtractsOnMap) return;
+            if (!_state.ScavExtractsOnMap || HasRaidExtracts()) return; // In a raid only your own extracts matter
             foreach (MapExtractPoint ex in _activeMap.Extracts)
             {
                 if (ex.Faction != "scav" || shown.Contains(ex)) continue;

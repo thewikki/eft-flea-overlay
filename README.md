@@ -28,6 +28,8 @@ Install the .NET 10 SDK, then run `build.ps1` to produce `TarkovOverlay.exe`. Th
 
 ## How prices and scanning work
 
+- Prices, quests and maps follow the character you play (PvP, PvP season or PvE), as Tarkov's logs tell it; the tray menu changes it by hand. The season flea market only takes euros, so its prices are shown in euros and converted to roubles with the rate for buying euros. Until players can sell there, trader prices are used.
+- What tarkov.dev sends is also kept in `%APPDATA%\TarkovFleaOverlay` (about 4 MB per character type, and up to 250 MB for all map pictures). It is only downloaded again when it changed, and if tarkov.dev is down the overlay works with the saved copy and says from when it is. A map picture is saved the first time you open that map.
 - Flea and trader are compared **after the Flea listing fee** (base rate, without hideout or skill discounts). The tooltip shows the after-fee amount and how long ago tarkov.dev last saw the price.
 - The area around the cursor (860x220 px) is read only while Tarkov is the active window. It is held in memory and never saved, except with F9 (`%APPDATA%\TarkovFleaOverlay`).
 
@@ -79,7 +81,7 @@ Zoom in to see the names of shops and buildings in small text: areas first, then
 
 ## This raid's extracts
 
-Scav extracts are on the map too, marked `SCAV`. Once this raid's extract list was read, extracts that are not on it are faded and marked `NOT YOURS`. The closest extract and routes leave them out; `Scav on map` under `Extracts` hides them.
+Scav extracts are on the map too, marked `SCAV`. Once this raid's extract list was read, only the extracts on it are shown; choose `PMC`, `Scav` or `All` under `Extracts` to see the others, faded and marked `NOT YOURS`. The closest extract and routes leave them out. `Scav on map` hides the Scav ones.
 
 When the countdown before a raid starts, the overlay looks at the right side of the game screen about once a second, for up to 50 seconds, until it has read Tarkov's extract list. It works with the price checker off. The map then shows only those extracts (`This raid`; `PMC`, `Scav` and `All` bring the others back). If the list was missed, press `O` in game to show it and take a Tarkov screenshot while it is visible. Matching uses English names. Extracts that Tarkov lists in red (such as "Hostile to UN Force") are red and marked `HOSTILE`. Before the list was read, UN extracts are marked `HOSTILE?`, because only the list tells. This is what the list said when it was read; if it changes during the raid, press `O` and take a screenshot again.
 
@@ -130,4 +132,4 @@ With `Del:ON`, new raid screenshots (the ones with coordinates in their name) ar
 | **`F9`** | Live OCR debug snapshot (`last_capture.png` + `debug.log`) |
 | **`F10`** | Scan open **Gun Inspect window** and total **Mechanic's price for the gun + all visible attached mods** |
 
-Right-click the gold **`₽`** icon in your system tray to switch **PvP / PvE**, adjust the **Yellow Highlight Threshold** (`15k / 20k / 25k / 30k ₽/slot`), toggle the Spawn Map, change opacity, or exit.
+Right-click the gold **`₽`** icon in your system tray to switch **PvP / PvP Season / PvE**, adjust the **Yellow Highlight Threshold** (`15k / 20k / 25k / 30k ₽/slot`), toggle the Spawn Map, change opacity, or exit.

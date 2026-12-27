@@ -232,8 +232,6 @@ namespace TarkovOverlay
 
     public static class MapDataService
     {
-        private const string BaseUrl = "https://json.tarkov.dev";
-
         private static readonly HashSet<string> MainMapNormalizedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "customs", "woods", "shoreline", "interchange", "reserve",
@@ -263,7 +261,7 @@ namespace TarkovOverlay
 
         public static Task<List<TarkovMapData>> LoadMapsAsync(string gameMode)
         {
-            string mode = string.Equals(gameMode, "pve", StringComparison.OrdinalIgnoreCase) ? "pve" : "regular";
+            string mode = TarkovApiService.NormalizeMode(gameMode);
             lock (_lock)
             {
                 List<TarkovMapData> cached;
@@ -275,18 +273,11 @@ namespace TarkovOverlay
 
             return Task.Run(delegate
             {
-
-                string mapsUrl = BaseUrl + "/" + mode + "/maps";
-                string enUrl = BaseUrl + "/" + mode + "/maps_en";
-                string tasksUrl = BaseUrl + "/" + mode + "/tasks";
-                string tasksEnUrl = BaseUrl + "/" + mode + "/tasks_en";
-
-                Task<string> mapsTask = Task.Run(delegate { return Http.GetText(mapsUrl); });
-                Task<string> enTask = Task.Run(delegate { return Http.GetText(enUrl); });
-                Task<string> tasksTask = Task.Run(delegate { try { return Http.GetText(tasksUrl); } catch { return null; } });
-                Task<string> tasksEnTask = Task.Run(delegate { try { return Http.GetText(tasksEnUrl); } catch { return null; } });
-                string itemsEnUrl = BaseUrl + "/" + mode + "/items_en";
-                Task<string> itemsEnTask = Task.Run(delegate { try { return Http.GetText(itemsEnUrl); } catch { return null; } });
+                Task<string> mapsTask = Task.Run(delegate { return Http.GetData(mode, "maps"); });
+                Task<string> enTask = Task.Run(delegate { return Http.GetData(mode, "maps_en"); });
+                Task<string> tasksTask = Task.Run(delegate { try { return Http.GetData(mode, "tasks"); } catch { return null; } });
+                Task<string> tasksEnTask = Task.Run(delegate { try { return Http.GetData(mode, "tasks_en"); } catch { return null; } });
+                Task<string> itemsEnTask = Task.Run(delegate { try { return Http.GetData(mode, "items_en"); } catch { return null; } });
                 Task.WaitAll(mapsTask, enTask, tasksTask, tasksEnTask, itemsEnTask);
 
 

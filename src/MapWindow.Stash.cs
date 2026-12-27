@@ -260,6 +260,8 @@ namespace TarkovOverlay
             if (p.UpdatedUtc.HasValue) seen += "Updated " + p.UpdatedUtc.Value.ToLocalTime().ToString("MMM d HH:mm") + ".";
             AddItemNote(seen, TextMutedBrush);
             if (_stashNote.Length > 0) AddItemNote(_stashNote, _stashNoteBad ? AppleOrangeBrush : TextMutedBrush);
+            AddSavedCopyNote();
+            if (_items.Count > 0 && _items[0].FleaClosed) AddItemNote("The season flea market is not open yet, so this counts what traders pay.", TextMutedBrush);
             if (p.Unread != null && p.Unread.Count > 0) AddItemNote("⚠ " + CountText(p.Unread.Count, "square") + " could not be read and " + (p.Unread.Count == 1 ? "is" : "are") + " not counted: " + SquareNames(p.Unread) + ". Take a picture of that part again with your mouse outside the stash.", AppleOrangeBrush);
             int cut = p.Items.FindAll(delegate(StashItem i) { return i.Cut && i.Fir == "unsure"; }).Count;
             if (cut > 0) AddItemNote(CountText(cut, "item") + (cut == 1 ? " was" : " were") + " cut off at the bottom of a picture. Answer below, or take one that shows them completely.", TextMutedBrush);

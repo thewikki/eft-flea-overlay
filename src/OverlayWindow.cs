@@ -53,6 +53,7 @@ namespace TarkovOverlay
         private Forms.NotifyIcon _trayIcon;
         private Forms.ToolStripMenuItem _pvpMenuItem;
         private Forms.ToolStripMenuItem _pveMenuItem;
+        private Forms.ToolStripMenuItem _seasonMenuItem;
         private Forms.ToolStripMenuItem _pauseMenuItem;
 
         private DispatcherTimer _cursorFollowTimer;
@@ -184,6 +185,11 @@ namespace TarkovOverlay
             {
                 HideTooltip();
             }
+            FollowCharacter();
+            _mapWindow.Quests.Changed += delegate
+            {
+                Dispatcher.BeginInvoke(new Action(delegate { if (FollowCharacter()) LoadModeData(); }));
+            };
             LoadCatalogAsync(false);
             LoadMapsAsync();
             if (_showMapOnStart) _mapWindow.ShowWhenReady();
@@ -481,7 +487,7 @@ namespace TarkovOverlay
             _itemNameText.Foreground = isYellowLoot || isMidLoot ? TextPrimaryBrush : AppleSlateBrush;
 
             bool traderWins = item.TraderBeatsFlea;
-            string modeTag = _state.GameMode == "pve" ? "PvE" : "PvP";
+            string modeTag = GameModes.Label(_state.GameMode);
             double usdRate = TarkovApiService.GetUsdToRubRate(_state.GameMode);
             double eurRate = TarkovApiService.GetEurToRubRate(_state.GameMode);
 
@@ -496,7 +502,7 @@ namespace TarkovOverlay
                     fleaLabel, FormatCompactRub(item.BestPricePerSlot), item.Width, item.Height, modeTag);
                 _primarySubLeftText.Foreground = tierAccent;
 
-                _primarySubRightText.Text = string.Format("~${0} · ~€{1}",
+                _primarySubRightText.Text = item.FleaEuros > 0 ? "€" + item.FleaEuros.ToString("N0", CultureInfo.InvariantCulture) : string.Format("~${0} · ~€{1}",
                     FormatConvertedCurrency(item.FleaSellPrice / usdRate),
                     FormatConvertedCurrency(item.FleaSellPrice / eurRate));
                 _primarySubRightText.Foreground = altConvBrush;
@@ -538,7 +544,7 @@ namespace TarkovOverlay
                 _secondaryRow.Visibility = Visibility.Visible;
                 if (item.HasFleaPrice)
                 {
-                    _secondaryLeftText.Text = string.Format("Flea Lowest (~${0} · ~€{1})",
+                    _secondaryLeftText.Text = item.FleaEuros > 0 ? "Flea Lowest (€" + item.FleaEuros.ToString("N0", CultureInfo.InvariantCulture) + ")" : string.Format("Flea Lowest (~${0} · ~€{1})",
                         FormatConvertedCurrency(item.FleaSellPrice / usdRate),
                         FormatConvertedCurrency(item.FleaSellPrice / eurRate));
                     _secondaryLeftText.Foreground = TextMutedBrush;
@@ -549,7 +555,7 @@ namespace TarkovOverlay
                 {
                     _secondaryLeftText.Text = "Flea Market";
                     _secondaryLeftText.Foreground = TextMutedBrush;
-                    _secondaryRightText.Text = item.IsFleaBanned ? "Not on Flea" : "No offers";
+                    _secondaryRightText.Text = item.IsFleaBanned ? "Not on Flea" : item.FleaClosed ? "Season flea not open yet" : "No offers";
                     _secondaryRightText.Foreground = item.IsFleaBanned ? AppleRedBrush : TextMutedBrush;
                 }
             }
@@ -746,7 +752,7 @@ namespace TarkovOverlay
                     FleaItemResult updatedItem = FindItemById(refresh.Items, hoveredItemId);
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
-                        string label = mode == "pve" ? "PvE" : "PvP";
+                        string label = GameModes.Label(mode);
                         UpdateTrayTooltip(string.Format("EFT Overlay ({0}) - {1} items (live sync)", label, updatedMatcher.SellableItemCount));
                         if (updatedItem != null && !_isPaused && !_isPreviewActive && _currentItem != null &&
                             string.Equals(_currentItem.Id, updatedItem.Id, StringComparison.OrdinalIgnoreCase))
@@ -971,7 +977,7 @@ namespace TarkovOverlay
         private async void LoadCatalogAsync(bool forceRefresh)
         {
             string mode = _state.GameMode;
-            string label = mode == "pve" ? "PvE" : "PvP";
+            string label = GameModes.Label(mode);
             UpdateTrayTooltip("EFT Overlay (" + label + ") - Syncing...");
 
             try
@@ -981,9 +987,14 @@ namespace TarkovOverlay
                 ItemMatcher matcher = new ItemMatcher(catalog);
                 _matcher = matcher;
                 MemoryTrim.Schedule();
+                DateTime? saved = Http.SavedCopyInUse(mode, "items");
 
-                UpdateTrayTooltip(string.Format("EFT Overlay ({0}) - {1} items (live sync)", label, matcher.SellableItemCount));
-                if (!forceRefresh)
+                UpdateTrayTooltip(string.Format("EFT Overlay ({0}) - {1} items ({2})", label, matcher.SellableItemCount, saved.HasValue ? "saved copy" : "live sync"));
+                if (saved.HasValue)
+                {
+                    ShowTrayBalloon("tarkov.dev cannot be reached", "Using the prices and maps saved on this PC, last updated " + saved.Value.ToLocalTime().ToString("MMM d HH:mm") + ".");
+                }
+                else if (!forceRefresh)
                 {
                     ShowTrayBalloon(
                         "EFT Dynamic Island Overlay Ready (" + label + ")",
@@ -1033,14 +1044,17 @@ namespace TarkovOverlay
             menu.Items.Add(new Forms.ToolStripSeparator());
 
             _pvpMenuItem = new Forms.ToolStripMenuItem("Mode: PvP (Regular)");
-            _pvpMenuItem.Checked = (_state.GameMode != "pve");
             _pvpMenuItem.Click += delegate { Dispatcher.Invoke(new Action(delegate { SwitchGameMode("regular"); })); };
             menu.Items.Add(_pvpMenuItem);
 
+            _seasonMenuItem = new Forms.ToolStripMenuItem("Mode: PvP Season");
+            _seasonMenuItem.Click += delegate { Dispatcher.Invoke(new Action(delegate { SwitchGameMode(GameModes.Season); })); };
+            menu.Items.Add(_seasonMenuItem);
+
             _pveMenuItem = new Forms.ToolStripMenuItem("Mode: PvE");
-            _pveMenuItem.Checked = (_state.GameMode == "pve");
             _pveMenuItem.Click += delegate { Dispatcher.Invoke(new Action(delegate { SwitchGameMode("pve"); })); };
             menu.Items.Add(_pveMenuItem);
+            CheckModeMenu();
 
             menu.Items.Add(new Forms.ToolStripSeparator());
 
@@ -1108,8 +1122,33 @@ namespace TarkovOverlay
             if (_state.GameMode == mode) return;
             _state.GameMode = mode;
             StateStore.Save(_state);
-            _pvpMenuItem.Checked = (mode != "pve");
-            _pveMenuItem.Checked = (mode == "pve");
+            CheckModeMenu();
+            LoadModeData();
+        }
+
+        private void CheckModeMenu()
+        {
+            _pvpMenuItem.Checked = _state.GameMode == "regular";
+            _seasonMenuItem.Checked = _state.GameMode == GameModes.Season;
+            _pveMenuItem.Checked = _state.GameMode == "pve";
+        }
+
+        // Prices and maps follow the character you play. A mode chosen in the menu stays until you play another one.
+        private bool FollowCharacter()
+        {
+            string character = _mapWindow.Quests.Current, mode = GameModes.FromCharacter(character);
+            if (mode == null || character == _state.CharacterSeen) return false;
+            bool unknown = _state.CharacterSeen == null && character == "regular"; // Also what it says when there are no logs
+            _state.CharacterSeen = character;
+            bool changed = !unknown && mode != _state.GameMode;
+            if (changed) _state.GameMode = mode;
+            StateStore.Save(_state);
+            CheckModeMenu();
+            return changed;
+        }
+
+        private void LoadModeData()
+        {
             _matcher = null; // Never show the old mode's prices under the new label
             HideTooltip();
             LoadCatalogAsync(false);

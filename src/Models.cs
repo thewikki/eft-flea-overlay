@@ -3,12 +3,31 @@ using System.Collections.Generic;
 
 namespace TarkovOverlay
 {
+    // Tarkov keeps a separate character, and tarkov.dev separate prices, for each of these
+    public static class GameModes
+    {
+        public const string Season = "pvp-season";
+
+        public static string Label(string mode)
+        {
+            return mode == "pve" ? "PvE" : mode == Season ? "PvP season" : "PvP";
+        }
+
+        // From the name in Tarkov's logs; null when it is not known
+        public static string FromCharacter(string character)
+        {
+            return character == "regular" || character == "pve" ? character : character != null && character.StartsWith("pvpseason") ? Season : null;
+        }
+    }
+
     public class FleaItemResult
     {
         public string Id { get; set; }
         public string Name { get; set; }
         public string ShortName { get; set; }
         public int LastLowPrice { get; set; }
+        public bool FleaClosed { get; set; } // Players cannot sell on this flea market yet
+        public int FleaEuros { get; set; } // What LastLowPrice is in the game, on a flea market that only takes euros
         public int Low24hPrice { get; set; }
         public int Avg24hPrice { get; set; }
         public int BasePrice { get; set; }
@@ -153,7 +172,8 @@ namespace TarkovOverlay
         public double Width { get; set; }
         public double Height { get; set; }
         public double Opacity { get; set; }
-        public string GameMode { get; set; } // "regular" (PvP) or "pve"
+        public string GameMode { get; set; } // "regular" (PvP), "pvp-season" or "pve"
+        public string CharacterSeen { get; set; } // The character GameMode was last set for
         public int HighlightPerSlotThreshold { get; set; }
         public string SelectedMapName { get; set; }
         public bool AutoDeleteScreenshots { get; set; }
