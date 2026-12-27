@@ -42,14 +42,22 @@ namespace TarkovOverlay
     }
 
     // All containers of one kind on a map
+    public class LootPlace
+    {
+        public double X;
+        public double Y;
+        public double Z;
+        public MapFloor Floor; // Null on a map with one level
+    }
+
     public class MapLootGroup
     {
         public string Name { get; set; }
-        public List<WorldPoint2D> Points { get; set; }
+        public List<LootPlace> Points { get; set; }
 
         public MapLootGroup()
         {
-            Points = new List<WorldPoint2D>();
+            Points = new List<LootPlace>();
         }
     }
 
@@ -664,7 +672,9 @@ namespace TarkovOverlay
                         md.Loot.Add(g);
                     }
                     Dictionary<string, object> pos = (Dictionary<string, object>)c["position"];
-                    g.Points.Add(new WorldPoint2D(GetDouble(pos, "x"), GetDouble(pos, "z")));
+                    LootPlace at = new LootPlace { X = GetDouble(pos, "x"), Y = GetDouble(pos, "y"), Z = GetDouble(pos, "z") };
+                    at.Floor = MapFloors.At(md.NormalizedName, at.X, at.Y, at.Z);
+                    g.Points.Add(at);
                 }
             }
             md.Loot.Sort(delegate(MapLootGroup a, MapLootGroup b) { return string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase); });

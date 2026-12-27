@@ -567,6 +567,7 @@ namespace TarkovOverlay
 
             // Every call is a new raid, so pins from the last one go even if the map is the same
             ClearRaidExtracts();
+            _floor = null;
             _lastLocation = null;
             _lastPinUtc = null;
             _raidTrail.Clear();
@@ -627,6 +628,7 @@ namespace TarkovOverlay
         public void OnRaidEndedFromLog()
         {
             ClearRaidExtracts();
+            _floor = null;
             _mapLocked = false;
             _inRaid = false;
             _pickedMap = false;
@@ -676,6 +678,7 @@ namespace TarkovOverlay
             _lastLocation = loc;
             _lastPinUtc = DateTime.UtcNow;
             _raidTrail.Add(loc);
+            ShowFloorOf(loc.X, loc.Y, loc.Z);
             if (_raidTrail.Count > 40) _raidTrail.RemoveAt(0);
             ZoomToPlayer();
 
@@ -890,6 +893,7 @@ namespace TarkovOverlay
             _clippedContentHost.Children.Add(BuildTopLeftChip());
             _clippedContentHost.Children.Add(BuildTopRightLayerRail());
             _clippedContentHost.Children.Add(BuildZoomChip());
+            _clippedContentHost.Children.Add(BuildFloorChip());
             _clippedContentHost.Children.Add(BuildLegend());
 
             // Layer 3: Slim Bottom Dynamic Island Dock + Expandable Drawer Sheet
@@ -2128,6 +2132,7 @@ namespace TarkovOverlay
             _selectedKey = null;
             _selectedExtract = null;
             _selectedTask = task;
+            if (task != null) ShowFloorOf(task.X, task.Y, task.Z);
             if (changed && !string.Equals(_liveRaidMapNormalizedName, map.NormalizedName, StringComparison.OrdinalIgnoreCase))
             {
                 // User manually switched to a different map -> allow fresh pins on this map
@@ -2584,6 +2589,12 @@ namespace TarkovOverlay
             MapVisualMeta meta = MapImageService.GetMeta(_activeMap.NormalizedName);
             BitmapImage mapBmp = MapImageService.TryGetCachedInMemory(_activeMap.NormalizedName);
 
+            RefreshFloorChip();
+            MapFloor floor = ShownFloor();
+            bool otherFloor = floor != null && !floor.IsBase;
+            BitmapImage floorBmp = otherFloor ? MapImageService.TryGetFloorInMemory(floor) : null;
+            if (otherFloor && floorBmp == null && _floorFailed != floor) LoadFloor(floor);
+
             double topPad = CanvasTopSafePad;
             double bottomPad = CanvasBottomSafePad;
 
@@ -2613,17 +2624,35 @@ namespace TarkovOverlay
                 {
                     Image img = new Image
                     {
-                        Source = GetMapSource(mapBmp, drawW),
+                        Source = GetMapSource(mapBmp, drawW, 0),
                         Width = drawW,
                         Height = drawH,
                         Stretch = Stretch.Fill,
-                        Opacity = 0.92,
+                        Opacity = floorBmp != null ? 0.55 : 0.92,
                         IsHitTestVisible = false
                     };
                     RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
                     Canvas.SetLeft(img, drawLeft);
                     Canvas.SetTop(img, drawTop);
                     _mapCanvas.Children.Add(img);
+
+                    if (floorBmp != null)
+                    {
+                        Rect place = MapImageService.FloorPlace(floor);
+                        Image over = new Image
+                        {
+                            Source = GetMapSource(floorBmp, drawW * place.Width, 1),
+                            Width = drawW * place.Width,
+                            Height = drawH * place.Height,
+                            Stretch = Stretch.Fill,
+                            IsHitTestVisible = false,
+                            Tag = "floor"
+                        };
+                        RenderOptions.SetBitmapScalingMode(over, BitmapScalingMode.HighQuality);
+                        Canvas.SetLeft(over, drawLeft + drawW * place.X);
+                        Canvas.SetTop(over, drawTop + drawH * place.Y);
+                        _mapCanvas.Children.Add(over);
+                    }
 
                     Rectangle scrim = new Rectangle
                     {
@@ -2779,6 +2808,8 @@ namespace TarkovOverlay
                     SolidColorBrush badgeFg = (cl.HasSelected || cl.HasQuestItem) ? Brushes.Black : Brushes.White;
                     string icon = cl.HasQuestItem ? "★" : "◆";
                     string labelText = cl.Spots.Count > 1 ? (icon + cl.Spots.Count) : icon;
+                    MapTaskSpot lead = cl.HasSelected ? _selectedTask : cl.Spots[0];
+                    int side = !cl.HasSelected && cl.Spots.Exists(delegate(MapTaskSpot s) { return FloorSide(s.X, s.Y, s.Z) == 0; }) ? 0 : FloorSide(lead.X, lead.Y, lead.Z);
 
                     Border pin = new Border
                     {
@@ -2810,6 +2841,7 @@ namespace TarkovOverlay
                     Canvas.SetLeft(pin, p.X - pin.DesiredSize.Width * 0.5);
                     Canvas.SetTop(pin, p.Y - pin.DesiredSize.Height * 0.5);
                     _mapCanvas.Children.Add(pin);
+                    MarkOtherFloor(pin, side, p, pin.DesiredSize.Width * 0.5, badgeBg);
 
                     if (cl.HasSelected || cl.HasPinned || (focusSubset && clusters.Count <= 12))
                     {
@@ -2928,6 +2960,7 @@ namespace TarkovOverlay
                 };
                 Canvas.SetLeft(dot, p.X - dot.Width * 0.5);
                 Canvas.SetTop(dot, p.Y - dot.Height * 0.5);
+                if (FloorSide(sp.X, sp.Y, sp.Z) != 0) dot.Opacity = OtherFloorOpacity;
                 _mapCanvas.Children.Add(dot);
             }
 
@@ -2979,6 +3012,8 @@ namespace TarkovOverlay
                 Canvas.SetLeft(dot, p.X - dot.Width * 0.5);
                 Canvas.SetTop(dot, p.Y - dot.Height * 0.5);
                 _mapCanvas.Children.Add(dot);
+                int side = FloorSide(ex.X, ex.Y, ex.Z);
+                MarkOtherFloor(dot, side, p, dot.Width * 0.5, null);
 
                 if (labeledNames.Add(ex.Name) || isSel)
                 {
@@ -2988,7 +3023,7 @@ namespace TarkovOverlay
                         FontWeight = isSel ? FontWeights.Bold : FontWeights.SemiBold,
                         Foreground = isSel ? Brushes.White : color
                     };
-                    label.Inlines.Add(new System.Windows.Documents.Run(ex.Name));
+                    label.Inlines.Add(new System.Windows.Documents.Run((side > 0 ? "▲ " : side < 0 ? "▼ " : "") + ex.Name));
                     string needs = ExtractRules.TagFor(ex.Note);
                     bool notYours = HasRaidExtracts() && !_raidExtracts.Extracts.Contains(ex);
                     if (IsHostile(ex)) label.Inlines.Add(new System.Windows.Documents.Run("  HOSTILE") { FontWeight = FontWeights.Bold });
@@ -3004,7 +3039,7 @@ namespace TarkovOverlay
                         CornerRadius = new CornerRadius(5),
                         Padding = new Thickness(4.5, 1, 4.5, 1),
                         IsHitTestVisible = false,
-                        Opacity = notYours && !isSel ? 0.55 : 1,
+                        Opacity = notYours && !isSel ? 0.55 : side != 0 && !isSel ? 0.7 : 1,
                         Child = label
                     };
                     lblBox.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -3131,7 +3166,8 @@ namespace TarkovOverlay
             }
 
             // 9. Loading Indicator Pill (only while map tiles/SVG are downloading for the first time)
-            if (_isLoadingActiveMapImage && mapBmp == null)
+            bool floorMissing = otherFloor && floorBmp == null;
+            if ((_isLoadingActiveMapImage && mapBmp == null) || floorMissing)
             {
                 Border loadingPill = new Border
                 {
@@ -3143,7 +3179,9 @@ namespace TarkovOverlay
                     IsHitTestVisible = false,
                     Child = new TextBlock
                     {
-                        Text = "Downloading " + _activeMap.Name + " map artwork (cached after first load)...",
+                        Text = mapBmp == null || !floorMissing ? "Downloading " + _activeMap.Name + " map artwork (cached after first load)..."
+                            : _floorFailed == floor ? "Could not download " + floor.Name + ". Click its button to try again."
+                            : "Loading " + floor.Name + "...",
                         FontSize = 11,
                         FontWeight = FontWeights.SemiBold,
                         Foreground = AppleYellowBrush
@@ -3156,23 +3194,23 @@ namespace TarkovOverlay
             }
         }
 
-        private BitmapSource _smallMap;
-        private BitmapImage _smallMapFor;
+        private readonly BitmapSource[] _smallMap = new BitmapSource[2]; // Of the map and of the floor over it
+        private readonly BitmapImage[] _smallMapFor = new BitmapImage[2];
 
         // Shrinking the full 4096px image on every frame is slow, so the zoomed-out view uses a smaller copy
-        private BitmapSource GetMapSource(BitmapImage full, double drawW)
+        private BitmapSource GetMapSource(BitmapImage full, double drawW, int which)
         {
             const double smallWidth = 1400.0;
             if (full.PixelWidth <= smallWidth || drawW > smallWidth) return full;
-            if (_smallMapFor != full)
+            if (_smallMapFor[which] != full)
             {
                 double k = smallWidth / full.PixelWidth;
                 BitmapSource scaled = new TransformedBitmap(full, new ScaleTransform(k, k));
-                _smallMap = new CachedBitmap(scaled, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-                _smallMap.Freeze();
-                _smallMapFor = full;
+                _smallMap[which] = new CachedBitmap(scaled, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+                _smallMap[which].Freeze();
+                _smallMapFor[which] = full;
             }
-            return _smallMap;
+            return _smallMap[which];
         }
 
         private void DrawFallbackGrid(double cw, double ch)
@@ -3546,6 +3584,7 @@ namespace TarkovOverlay
                     Canvas.SetLeft(mark, p.X - 7);
                     Canvas.SetTop(mark, p.Y - 7);
                     _mapCanvas.Children.Add(mark);
+                    MarkOtherFloor(mark, FloorSide(sw.X, sw.Y, sw.Z), p, 7, AppleBlueBrush);
                     if (_selectedExtract == ex) AddMapLabel(sw.Name, AppleBlueBrush, p, cw, ch, topPad, bottomPad);
                 }
             }
@@ -3569,38 +3608,50 @@ namespace TarkovOverlay
         private void DrawLoot(Func<double, double, Point> toCanvas, double cw, double ch)
         {
             bool near = LootNearNow();
+            MapFloor floor = ShownFloor();
             List<string> drawn = new List<string>();
             double r = _zoom >= 3 ? 4.5 : 3;
             foreach (MapLootGroup g in _activeMap.Loot)
             {
                 if (!near && !(_showLootLayer && _state.LootTypes.Contains(g.Name))) continue;
-                int inView = 0;
-                // One shape per kind keeps dragging smooth with more than a thousand containers
-                StreamGeometry geo = new StreamGeometry { FillRule = FillRule.Nonzero };
-                using (StreamGeometryContext c = geo.Open())
+                // One shape per kind, and per side of the floor you look at, keeps dragging smooth with more than a thousand containers
+                foreach (int side in new int[] { -1, 1, 0 })
                 {
-                    foreach (WorldPoint2D w in g.Points)
+                    int inView = 0;
+                    StreamGeometry geo = new StreamGeometry { FillRule = FillRule.Nonzero };
+                    using (StreamGeometryContext c = geo.Open())
                     {
-                        Point p = toCanvas(w.X, w.Z);
-                        if (p.X < -10 || p.X > cw + 10 || p.Y < -10 || p.Y > ch + 10) continue;
-                        inView++;
-                        c.BeginFigure(new Point(p.X - r, p.Y), true, true);
-                        c.ArcTo(new Point(p.X + r, p.Y), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
-                        c.ArcTo(new Point(p.X - r, p.Y), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
+                        foreach (LootPlace w in g.Points)
+                        {
+                            if (MapFloors.Side(floor, w.Floor, w.X, w.Z) != side) continue;
+                            Point p = toCanvas(w.X, w.Z);
+                            if (p.X < -10 || p.X > cw + 10 || p.Y < -10 || p.Y > ch + 10) continue;
+                            inView++;
+                            if (side != 0)
+                            {
+                                c.BeginFigure(new Point(p.X, p.Y - r * side * 1.1), true, true);
+                                c.LineTo(new Point(p.X + r, p.Y + r * side * 0.8), true, false);
+                                c.LineTo(new Point(p.X - r, p.Y + r * side * 0.8), true, false);
+                                continue;
+                            }
+                            c.BeginFigure(new Point(p.X - r, p.Y), true, true);
+                            c.ArcTo(new Point(p.X + r, p.Y), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
+                            c.ArcTo(new Point(p.X - r, p.Y), new Size(r, r), 0, false, SweepDirection.Clockwise, true, false);
+                        }
                     }
+                    if (inView == 0) continue;
+                    if (!drawn.Contains(g.Name)) drawn.Add(g.Name);
+                    geo.Freeze();
+                    _mapCanvas.Children.Add(new System.Windows.Shapes.Path
+                    {
+                        Data = geo,
+                        Fill = LootBrush(g.Name),
+                        Stroke = Brushes.Black,
+                        StrokeThickness = 0.8,
+                        Opacity = side == 0 ? 0.9 : OtherFloorOpacity,
+                        ToolTip = g.Name + (side > 0 ? " (higher floor)" : side < 0 ? " (lower floor)" : "")
+                    });
                 }
-                if (inView == 0) continue;
-                drawn.Add(g.Name);
-                geo.Freeze();
-                _mapCanvas.Children.Add(new System.Windows.Shapes.Path
-                {
-                    Data = geo,
-                    Fill = LootBrush(g.Name),
-                    Stroke = Brushes.Black,
-                    StrokeThickness = 0.8,
-                    Opacity = 0.9,
-                    ToolTip = g.Name
-                });
             }
             if (!near) drawn.Clear();
             if (string.Join("|", drawn) == string.Join("|", _lootNearDrawn)) return;
@@ -3778,7 +3829,7 @@ namespace TarkovOverlay
             }
             _bottomListPanel.Children.Add(new TextBlock
             {
-                Text = "Click the kinds you want on the map. These are places where a container can be, not what is inside it.",
+                Text = "Click the kinds you want on the map. These are places where a container can be, not what is inside it. Most are missing in any one raid: a ground or barrel cache is there roughly 1 time in 10, a bag or box about 1 in 3 (older data from Interchange).",
                 FontSize = 10,
                 Foreground = TextMutedBrush,
                 TextWrapping = TextWrapping.Wrap,
@@ -3881,6 +3932,7 @@ namespace TarkovOverlay
                 MapLock l = ClosestLock(key);
                 _viewMapName = _activeMap.NormalizedName;
                 if (_zoom < 5) _zoom = 5;
+                ShowFloorOf(l.X, l.Y, l.Z);
                 meta.WorldToImageUV(l.X, l.Z, out _viewU, out _viewV);
             }
             RefreshMapAndLists();
@@ -3926,6 +3978,7 @@ namespace TarkovOverlay
                     Canvas.SetLeft(mark, p.X - size * 0.5);
                     Canvas.SetTop(mark, p.Y - size * 0.5);
                     _mapCanvas.Children.Add(mark);
+                    MarkOtherFloor(mark, FloorSide(l.X, l.Y, l.Z), p, size * 0.5, color);
 
                     if (!isSel) continue;
                     Border label = new Border
@@ -4065,6 +4118,7 @@ namespace TarkovOverlay
                     _selectedTask = null;
                     _selectedKey = null;
                     _selectedExtract = captured;
+                    ShowFloorOf(captured.X, captured.Y, captured.Z);
                     SetSheetExpanded(false);
                     RefreshMapAndLists();
                 };
@@ -4274,6 +4328,7 @@ namespace TarkovOverlay
                     _selectedKey = null;
                     _selectedExtract = null;
                     _selectedTask = captured;
+                    ShowFloorOf(captured.X, captured.Y, captured.Z);
                     SetSheetExpanded(false);
                     RefreshMapAndLists();
                 };

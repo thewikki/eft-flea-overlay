@@ -210,7 +210,7 @@ namespace TarkovOverlay
                 420.0, -550.0, -390.0073242187499, 430.0,
                 "https://maps.tarkov.dev/terminal/satellite/{z}/{x}/{y}.png", 4);
 
-            // The ship has nine decks; this picture is the lowest one
+            // The deck with the infirmary; the other decks are in MapFloors
             RegisterTile("icebreaker", 180,
                 new double[] { 1.4151464897733554, 30.99170812603648, 1.4151464897733554, 128.35378662244335 },
                 21.9, -90.7, -22.099420166015626, 90.2,
@@ -333,6 +333,171 @@ namespace TarkovOverlay
                 _inFlight[normalizedName] = loadTask;
                 return loadTask;
             }
+        }
+
+        // ==================== FLOORS ====================
+
+        private static MapFloor _floorShown; // Only one floor stays in memory
+        private static BitmapImage _floorImage;
+
+        public static BitmapImage TryGetFloorInMemory(MapFloor floor)
+        {
+            lock (_lock) return _floorShown == floor ? _floorImage : null;
+        }
+
+        // Where the picture of a floor lies on the picture of its map
+        public static Rect FloorPlace(MapFloor floor)
+        {
+            Rect part = floor.FilledPart();
+            MapVisualMeta meta = GetMeta(floor.Map);
+            if (part.IsEmpty || meta == null || floor.TileUrlTemplate == null) return part;
+            // Whole pixels, so that the floor is as sharp as its map
+            double x0 = Math.Floor(part.Left * meta.CropWidth), y0 = Math.Floor(part.Top * meta.CropHeight);
+            double x1 = Math.Min(meta.CropWidth, Math.Ceiling(part.Right * meta.CropWidth)), y1 = Math.Min(meta.CropHeight, Math.Ceiling(part.Bottom * meta.CropHeight));
+            return new Rect(x0 / meta.CropWidth, y0 / meta.CropHeight, (x1 - x0) / meta.CropWidth, (y1 - y0) / meta.CropHeight);
+        }
+
+        // Null when it could not be downloaded
+        public static Task<BitmapImage> LoadFloorAsync(MapFloor floor)
+        {
+            string key = floor.Map + "/" + floor.Label;
+            lock (_lock)
+            {
+                if (_floorShown == floor && _floorImage != null) return Task.FromResult(_floorImage);
+                Task<BitmapImage> existing;
+                if (_inFlight.TryGetValue(key, out existing)) return existing;
+                Task<BitmapImage> task = Task.Run(delegate
+                {
+                    try
+                    {
+                        string path = GetCacheFilePath(floor.Map + "_floor_" + floor.Label);
+                        if (!File.Exists(path) || LoadFrozenBitmapFromFile(path) == null)
+                        {
+                            if (floor.TileUrlTemplate != null) BuildFloorFromTiles(floor, path);
+                            else BuildFloorFromSvg(floor, path);
+                        }
+                        BitmapImage loaded = File.Exists(path) ? LoadFrozenBitmapFromFile(path) : null;
+                        if (loaded != null)
+                        {
+                            lock (_lock)
+                            {
+                                _floorShown = floor;
+                                _floorImage = loaded;
+                            }
+                            MemoryTrim.Schedule();
+                        }
+                        return loaded;
+                    }
+                    catch
+                    {
+                        return null;
+                    }
+                    finally
+                    {
+                        lock (_lock) _inFlight.Remove(key);
+                    }
+                });
+                _inFlight[key] = task;
+                return task;
+            }
+        }
+
+        private static void BuildFloorFromTiles(MapFloor floor, string path)
+        {
+            MapVisualMeta meta = GetMeta(floor.Map);
+            Rect place = FloorPlace(floor);
+            int left = (int)Math.Round(meta.CropLeft + place.X * meta.CropWidth), top = (int)Math.Round(meta.CropTop + place.Y * meta.CropHeight);
+            int width = (int)Math.Round(place.Width * meta.CropWidth), height = (int)Math.Round(place.Height * meta.CropHeight);
+            byte[] all = new byte[width * height * 4];
+            List<int[]> tiles = new List<int[]>();
+            for (int tx = left / 256; tx <= (left + width - 1) / 256; tx++)
+            {
+                for (int ty = top / 256; ty <= (top + height - 1) / 256; ty++)
+                {
+                    // Tiles without anything drawn are not downloaded
+                    if (floor.Covers(new Rect((tx * 256 - meta.CropLeft) / meta.CropWidth, (ty * 256 - meta.CropTop) / meta.CropHeight, 256 / meta.CropWidth, 256 / meta.CropHeight))) tiles.Add(new int[] { tx, ty });
+                }
+            }
+            Exception failed = null;
+            Parallel.ForEach(tiles, new ParallelOptions { MaxDegreeOfParallelism = 8 }, delegate(int[] t, ParallelLoopState loop)
+            {
+                try
+                {
+                    string url = floor.TileUrlTemplate
+                        .Replace("{z}", meta.TileZoom.ToString(CultureInfo.InvariantCulture))
+                        .Replace("{x}", t[0].ToString(CultureInfo.InvariantCulture))
+                        .Replace("{y}", t[1].ToString(CultureInfo.InvariantCulture));
+                    byte[] file = GetFloorTile(url);
+                    if (file == null) return;
+                    BitmapSource tile = new FormatConvertedBitmap(BitmapFrame.Create(new MemoryStream(file), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad), PixelFormats.Bgra32, null, 0);
+                    if (tile.PixelWidth != 256 || tile.PixelHeight != 256) throw new InvalidDataException("Tile size");
+                    byte[] pixels = new byte[256 * 256 * 4];
+                    tile.CopyPixels(pixels, 256 * 4, 0);
+                    int x0 = Math.Max(0, left - t[0] * 256), x1 = Math.Min(256, left + width - t[0] * 256);
+                    for (int y = Math.Max(0, top - t[1] * 256); y < Math.Min(256, top + height - t[1] * 256); y++)
+                    {
+                        Buffer.BlockCopy(pixels, (y * 256 + x0) * 4, all, ((t[1] * 256 + y - top) * width + t[0] * 256 + x0 - left) * 4, (x1 - x0) * 4);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    failed = ex;
+                    loop.Stop();
+                }
+            });
+            // A floor with holes is not kept, so the next click downloads it again
+            if (failed != null) throw failed;
+
+            PngBitmapEncoder enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, all, width * 4)));
+            using (FileStream fs = File.Create(path + ".tmp")) enc.Save(fs);
+            File.Move(path + ".tmp", path, true);
+        }
+
+        // Null for a tile that does not exist: the site then answers 404 or with a web page
+        private static byte[] GetFloorTile(string url)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    byte[] file = Http.GetBytes(url);
+                    return file.Length > 4 && file[0] != (byte)'<' ? file : null;
+                }
+                catch (System.Net.Http.HttpRequestException ex)
+                {
+                    if (ex.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+                    if (attempt == 2) throw;
+                }
+                catch (TaskCanceledException)
+                {
+                    if (attempt == 2) throw;
+                }
+                System.Threading.Thread.Sleep(500);
+            }
+        }
+
+        private static void BuildFloorFromSvg(MapFloor floor, string path)
+        {
+            MapVisualMeta meta = GetMeta(floor.Map);
+            Rect place = FloorPlace(floor);
+            double u0, v0, u1, v1;
+            meta.WorldToImageUV(floor.SvgBounds[0], floor.SvgBounds[1], out u0, out v0);
+            meta.WorldToImageUV(floor.SvgBounds[2], floor.SvgBounds[3], out u1, out v1);
+            Rect drawing = new Rect(new Point(u0, v0), new Point(u1, v1));
+            Rect part = new Rect((place.X - drawing.X) / drawing.Width, (place.Y - drawing.Y) / drawing.Height, place.Width / drawing.Width, place.Height / drawing.Height);
+            string svgText = Http.GetText(floor.SvgUrl);
+            Exception failed = null;
+            System.Threading.Thread sta = new System.Threading.Thread(delegate()
+            {
+                try { RenderSvgToPng(svgText, floor.SvgLayer, path, part); }
+                catch (Exception ex) { failed = ex; }
+            });
+            sta.SetApartmentState(System.Threading.ApartmentState.STA);
+            sta.IsBackground = true;
+            sta.Start();
+            sta.Join(20000);
+            if (failed != null) throw failed;
         }
 
         private static string GetCacheFilePath(string normalizedName)
@@ -496,7 +661,7 @@ namespace TarkovOverlay
             {
                 try
                 {
-                    RenderSvgToPng(svgText, meta.SvgBaseLayer, outPath);
+                    RenderSvgToPng(svgText, meta.SvgBaseLayer, outPath, null);
                 }
                 catch (Exception ex)
                 {
@@ -535,7 +700,8 @@ namespace TarkovOverlay
             }
         }
 
-        private static void RenderSvgToPng(string svgText, string baseLayerId, string outPath)
+        // part: the piece of the drawing to make, from 0 to 1, on a transparent background; null for all of it on a dark one
+        private static void RenderSvgToPng(string svgText, string baseLayerId, string outPath, Rect? part)
         {
             XmlDocument doc = new XmlDocument();
             doc.XmlResolver = null;
@@ -560,8 +726,15 @@ namespace TarkovOverlay
 
             if (vbW <= 0) vbW = 1000;
             if (vbH <= 0) vbH = 1000;
+            if (part != null)
+            {
+                vbX += part.Value.X * vbW;
+                vbY += part.Value.Y * vbH;
+                vbW *= part.Value.Width;
+                vbH *= part.Value.Height;
+            }
 
-            double maxDim = 4096.0;
+            double maxDim = part != null ? 3072.0 : 4096.0;
             double scale = Math.Min(maxDim / vbW, maxDim / vbH);
             int bmpW = Math.Max(64, (int)Math.Round(vbW * scale));
             int bmpH = Math.Max(64, (int)Math.Round(vbH * scale));
@@ -581,7 +754,7 @@ namespace TarkovOverlay
             DrawingVisual dv = new DrawingVisual();
             using (DrawingContext dc = dv.RenderOpen())
             {
-                dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(12, 15, 20)), null, new Rect(0, 0, bmpW, bmpH));
+                if (part == null) dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(12, 15, 20)), null, new Rect(0, 0, bmpW, bmpH));
                 dc.PushTransform(new ScaleTransform(scale, scale));
                 dc.PushTransform(new TranslateTransform(-vbX, -vbY));
 

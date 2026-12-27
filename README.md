@@ -35,7 +35,7 @@ Install the .NET 10 SDK, then run `build.ps1` to produce `TarkovOverlay.exe`. Th
 
 `★ Tasks`, `Boss`, `UN`, `Keys` and `Loot` are hidden at first; click them to show or hide them. The overlay remembers which ones were on (tray icon: `Remember Map Buttons`). (`Keys` and `Loot` need a window at least about 915 wide, or use the drawer). After a raid screenshot, possible PMC spawns 35-180 m away turn orange and the title shows the nearest one. These are fixed spawn points, not live players.
 
-Labyrinth, Terminal and Icebreaker are included. tarkov.dev has no extracts or containers for Terminal yet, and Icebreaker shows only its lowest deck. The first time a map opens, its picture is downloaded, which takes a few seconds.
+Labyrinth, Terminal and Icebreaker are included. tarkov.dev has no extracts or containers for Terminal yet, and no containers for Icebreaker. The first time a map opens, its picture is downloaded, which takes a few seconds.
 
 ## Tasks and quest progress
 
@@ -59,13 +59,17 @@ Open the drawer and choose `Items` to search any item: its lowest Flea price, th
 
 Tick the box when you have the items, or use `−` and `+` for part of them. This works for quests you have not started. Marks are kept for each character, and the price popup says `Keep 3 for Shortage` until you have them. `Items 1/3` in the `Tasks` list opens that quest's details. "Sell any items" objectives are left out, because they accept thousands of items.
 
+## Floors
+
+Customs, Factory, Ground Zero, Icebreaker, Interchange, The Lab, Reserve, Shoreline and Streets have floor buttons left of the zoom buttons. A raid screenshot shows the floor you are on, marked with a dot; click another one to look at it. Picking a key, task or extract from a list shows its floor. What lies on another floor is faint: `▲` is above the floor you look at, `▼` below it, and loot there is drawn as small triangles. Boss and UN marks have no height, so they stay the same on every floor. A floor's picture is downloaded the first time you open it.
+
 ## UN spawns
 
 `UN` marks where UN soldiers can appear in a PvP season raid: squares are soldiers, triangles the response team, crosses snipers and shields security. Places of the same kind within 50 m of each other share one mark. These are fixed places from tarkov.dev, not where they are in your raid, and it gives no chances for them. On Ground Zero they are for level 21+ only. UN supply caches are not in the data.
 
 ## Loot
 
-`Loot` marks where containers can be. Open the drawer and choose `Loot` to pick the kinds: safes, weapon boxes, caches, PC blocks and so on. These are fixed places from tarkov.dev, not what is inside them. While loot or UN spawns are shown, a legend at the top left explains the marks; click `Legend` to fold it away or bring it back.
+`Loot` marks where containers can be. Open the drawer and choose `Loot` to pick the kinds: safes, weapon boxes, caches, PC blocks and so on. These are fixed places from tarkov.dev, not what is inside them, and most are missing in any one raid: on Interchange a cache was there roughly 1 time in 10 and a bag or box about 1 in 3, by older data. While loot or UN spawns are shown, a legend at the top left explains the marks; click `Legend` to fold it away or bring it back.
 
 `Near me` is on by default: after a raid screenshot, all kinds of loot are shown in the part of the map you are zoomed in on, even while loot is off for the whole map. Turn it off in the `Loot` tab.
 
