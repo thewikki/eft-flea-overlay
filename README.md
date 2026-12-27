@@ -63,6 +63,10 @@ Tick the box when you have the items, or use `−` and `+` for part of them. Thi
 
 Customs, Factory, Ground Zero, Icebreaker, Interchange, The Lab, Reserve, Shoreline and Streets have floor buttons left of the zoom buttons. A raid screenshot shows the floor you are on, marked with a dot; click another one to look at it. Picking a key, task or extract from a list shows its floor. What lies on another floor is faint: `▲` is above the floor you look at, `▼` below it, and loot there is drawn as small triangles. Boss and UN marks have no height, so they stay the same on every floor. A floor's picture is downloaded the first time you open it.
 
+## Names
+
+Zoom in to see the names of shops and buildings in small text: areas first, then single shops. Only names on the floor you look at are shown, and a name that would cover another one waits until you zoom in further. `Abc` under the zoom buttons turns them off. The names come from tarkov.dev; Labyrinth, Terminal and Icebreaker have none.
+
 ## UN spawns
 
 `UN` marks where UN soldiers can appear in a PvP season raid: squares are soldiers, triangles the response team, crosses snipers and shields security. Places of the same kind within 50 m of each other share one mark. These are fixed places from tarkov.dev, not where they are in your raid, and it gives no chances for them. On Ground Zero they are for level 21+ only. UN supply caches are not in the data.

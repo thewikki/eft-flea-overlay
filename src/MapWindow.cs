@@ -1484,7 +1484,15 @@ namespace TarkovOverlay
                 RedrawMapCanvas();
             };
 
-            foreach (Button b in new Button[] { zoomIn, _zoomResetBtn, zoomOut, _meBtn })
+            _namesBtn = CreateInlineTextButton("Abc", 10, FontWeights.Bold);
+            _namesBtn.Click += delegate
+            {
+                _state.MapNamesHidden = !_state.MapNamesHidden;
+                StateStore.Save(_state);
+                RedrawMapCanvas();
+            };
+
+            foreach (Button b in new Button[] { zoomIn, _zoomResetBtn, zoomOut, _meBtn, _namesBtn })
             {
                 b.Foreground = TextSecondaryBrush;
                 b.Padding = new Thickness(4, 3, 4, 3);
@@ -2967,6 +2975,7 @@ namespace TarkovOverlay
             // 5. Loot, then extracts so that their names stay readable
             DrawLoot(toCanvas, cw, ch);
             DrawUnSpawns(toCanvas, cw, ch);
+            DrawNames(toCanvas, cw, ch, topPad, bottomPad);
             List<MapExtractPoint> visibleExtracts = GetFilteredExtracts();
             List<MapExtractPoint> ownExtracts = new List<MapExtractPoint>(visibleExtracts); // The lines never lead to the added Scav ones
             if (HasRaidExtracts()) ownExtracts.RemoveAll(delegate(MapExtractPoint e) { return !_raidExtracts.Extracts.Contains(e); }); // Nor to one that is not yours this raid

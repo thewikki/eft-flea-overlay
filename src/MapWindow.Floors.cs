@@ -108,6 +108,48 @@ namespace TarkovOverlay
         }
 
         private MapFloor _floorLoading;
+        private Button _namesBtn;
+
+        // Shops and buildings: small, over the loot dots but under everything else, only when zoomed in enough, and never over each other
+        private void DrawNames(Func<double, double, Point> toCanvas, double cw, double ch, double topPad, double bottomPad)
+        {
+            List<MapName> names = MapNames.For(_activeMap.NormalizedName);
+            _namesBtn.Visibility = names.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            _namesBtn.Foreground = _state.MapNamesHidden ? TextOffBrush : AppleYellowBrush;
+            _namesBtn.ToolTip = _state.MapNamesHidden ? "Show the names of shops and buildings" : "Hide the names of shops and buildings (small ones show when you zoom in)";
+            if (_state.MapNamesHidden) return;
+
+            MapFloor shown = ShownFloor();
+            List<Rect> taken = new List<Rect>();
+            foreach (MapName n in names)
+            {
+                bool shop = n.Size < 80;
+                if (_zoom < (shop ? 2.6 : 1.4) || !n.IsOn(shown)) continue;
+                Point p = toCanvas(n.X, n.Z);
+                if (p.X < 0 || p.X > cw || p.Y < topPad || p.Y > ch - bottomPad) continue;
+                TextBlock t = new TextBlock
+                {
+                    Text = n.Text,
+                    FontSize = shop ? 8.5 : 10,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = NameBrush,
+                    Background = NameBackBrush,
+                    Padding = new Thickness(3, 0, 3, 1),
+                    IsHitTestVisible = false,
+                    Tag = "name"
+                };
+                t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                Rect place = new Rect(p.X - t.DesiredSize.Width / 2, p.Y - t.DesiredSize.Height / 2, t.DesiredSize.Width, t.DesiredSize.Height);
+                if (taken.Exists(delegate(Rect r) { return r.IntersectsWith(place); })) continue;
+                taken.Add(place);
+                Canvas.SetLeft(t, place.X);
+                Canvas.SetTop(t, place.Y);
+                _mapCanvas.Children.Add(t);
+            }
+        }
+
+        private static readonly SolidColorBrush NameBrush = BrushFromHex("#D8FFFFFF");
+        private static readonly SolidColorBrush NameBackBrush = BrushFromHex("#60000000");
 
         // Faint, with a small arrow that says whether it is above or below the floor you look at
         private void MarkOtherFloor(UIElement mark, int side, Point at, double halfWidth, Brush arrow)

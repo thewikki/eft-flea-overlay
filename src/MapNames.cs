@@ -1,0 +1,355 @@
+using System;
+using System.Collections.Generic;
+
+namespace TarkovOverlay
+{
+    public sealed class MapName
+    {
+        public string Text;
+        public double X;
+        public double Z;
+        public double Size;    // 100 for a whole area, about 65 for one shop
+        public List<MapFloor> Floors = new List<MapFloor>(); // Empty on a map with one level
+
+        public bool IsOn(MapFloor shown)
+        {
+            return shown == null || Floors.Exists(delegate(MapFloor f) { return MapFloors.Side(shown, f, X, Z) == 0; });
+        }
+    }
+
+    // Names of buildings, areas and shops, from tarkov.dev's maps.json (26 Dec 2026). The large ones first
+    public static class MapNames
+    {
+        private static readonly Dictionary<string, List<MapName>> _names = new Dictionary<string, List<MapName>>(StringComparer.OrdinalIgnoreCase);
+        private static readonly List<MapName> None = new List<MapName>();
+
+        public static List<MapName> For(string map)
+        {
+            List<MapName> list;
+            return map != null && _names.TryGetValue(map, out list) ? list : None;
+        }
+
+        private static void Add(string map, string text, double x, double z, double lowest, double highest, double size)
+        {
+            List<MapName> list;
+            if (!_names.TryGetValue(map, out list)) _names[map] = list = new List<MapName>();
+            MapName name = new MapName { Text = text, X = x, Z = z, Size = size };
+            // Some names count for several floors, such as a whole building
+            for (double y = Math.Max(-30, lowest); y <= Math.Min(60, highest); y += 0.5)
+            {
+                MapFloor floor = MapFloors.At(map, x, y, z);
+                if (floor == null) break;
+                if (!name.Floors.Contains(floor)) name.Floors.Add(floor);
+            }
+            int at = list.FindIndex(delegate(MapName o) { return o.Size < size; });
+            list.Insert(at < 0 ? list.Count : at, name);
+        }
+
+        static MapNames()
+        {
+            Add("streets-of-tarkov", "Primorsky Ave.", 9, 308, -1000, 1000, 80);
+            Add("streets-of-tarkov", "Primorsky Ave.", 9, 104, -1000, 1000, 80);
+            Add("streets-of-tarkov", "Primorsky Ave.", 9, -80, -1000, 1000, 80);
+            Add("streets-of-tarkov", "Kilmov St.", 125, 10, -1000, 1000, 80);
+            Add("streets-of-tarkov", "Kilmov St.", -104, 28, -1000, 1000, 80);
+            Add("streets-of-tarkov", "Nikitskaya St.", -125, 210, -1000, 1000, 80);
+            Add("streets-of-tarkov", "Verhnyaya St.", -112, 361, -1000, 1000, 80);
+            Add("streets-of-tarkov", "Malevecha St.", -200, 290, -1000, 1000, 80);
+            Add("streets-of-tarkov", "Chekannaya St.", 111, 251, -1000, 1000, 80);
+            Add("streets-of-tarkov", "Nizhnyaya St.", -101, 441, -1000, 1000, 80);
+            Add("streets-of-tarkov", "Razvedchikov St.", 174, 430, -1000, 1000, 80);
+            Add("streets-of-tarkov", "Zmejskij Alley", 140, 150, -1000, 1000, 80);
+            Add("streets-of-tarkov", "Kamchatskaya St.", 232, 100, -1000, 1000, 80);
+            Add("streets-of-tarkov", "Kilmov Shopping Mall", -128, -35, -1000, 1000, 90);
+            Add("streets-of-tarkov", "Beluga", -45, -52, -1000, 1000, 90);
+            Add("streets-of-tarkov", "Cardinal Apartments", 99, -71, -1000, 1000, 90);
+            Add("streets-of-tarkov", "Construction", 230, 295, -1000, 1000, 90);
+            Add("streets-of-tarkov", "Lexos", 66, 305, -1000, 1000, 90);
+            Add("streets-of-tarkov", "Sparja Grocery", 140, 300, -1000, 1000, 90);
+            Add("streets-of-tarkov", "Cinema", -175, 400, -1000, 1000, 90);
+            Add("streets-of-tarkov", "Shestyorochka", -218, 135, -1000, 1000, 90);
+            Add("streets-of-tarkov", "Pinewood Hotel", -35, 64, -1000, 1000, 90);
+            Add("streets-of-tarkov", "Teppakot / Koener", 65, 398, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Concordia", 140, 362, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Cardinal Bank", 89, -20, -1000, 1000, 70);
+            Add("streets-of-tarkov", "LERM Expo", 239, -60, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Sparja Express", -64, 166, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Burger Spot", -30, 138, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Post Office", 42, 97, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Pharmacy 1", 42, 160, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Office", -173, 226, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Corner Restaurant", -197, 340, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Pharmacy 2", -43, 335, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Pharmacy 3", 90, -277, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Tarbank", 67, 230, -1000, 1000, 70);
+            Add("streets-of-tarkov", "School", 211, 129, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Vet Clinic", 222, 173, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Hive", -212, 300, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Family Market", -223, 279, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Marked Hotel", -200, 248, -1000, 1000, 70);
+            Add("streets-of-tarkov", "South Hotel", -175, 297, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Abandon Factory", -119, 287, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Diner", -80, 235, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Primorskij 49", -13, 244, -1000, 1000, 70);
+            Add("streets-of-tarkov", "Prestigio Cafe", 39, 230, -1000, 1000, 60);
+            Add("streets-of-tarkov", "Bilbo Coffee", -70, 343, -1000, 1000, 60);
+            Add("ground-zero", "TerraGroup", -50, 0, -1000, 1000, 100);
+            Add("ground-zero", "Skyside", 150, 1, -1000, 1000, 100);
+            Add("ground-zero", "Fusion", 141, 142, -1000, 1000, 100);
+            Add("ground-zero", "Empire", 14, 201, -1000, 1000, 100);
+            Add("ground-zero", "Capital Insight", 115, 285, -1000, 1000, 100);
+            Add("ground-zero", "Nakatani", 2, 324, -1000, 1000, 100);
+            Add("ground-zero", "Elemental Global", 80, -118, -1000, 1000, 100);
+            Add("ground-zero", "Oasis", 115, 104, 22, 30, 70);
+            Add("ground-zero", "ASAP Winery", 115, 30, 22, 27, 70);
+            Add("ground-zero", "Tarbank", 43, 150, -1000, 1000, 70);
+            Add("ground-zero", "GAGRIN Hotel", 58, 234, -1000, 1000, 70);
+            Add("ground-zero", "M Showroom", 97, 223, -1000, 1000, 70);
+            Add("ground-zero", "Science Office", -13, 48, 28, 28, 60);
+            Add("customs", "Big Red", -215, -119, -1000, 1000, 100);
+            Add("customs", "Dorms", 200, 150, -1000, 1000, 100);
+            Add("customs", "New Gas", 404, 31, -1000, 1000, 100);
+            Add("customs", "Old Gas", 331, -173, -1000, 1000, 100);
+            Add("customs", "Fortress", 201, -127, -1000, 1000, 100);
+            Add("customs", "Crackhouse", 83, -153, -1000, 1000, 100);
+            Add("customs", "Streamer House", 567, -67, -1000, 1000, 90);
+            Add("customs", "Main Bridge", -69, 9, -1000, 1000, 90);
+            Add("customs", "Sniper Hill", 110, 85, -1000, 1000, 90);
+            Add("customs", "Storage", -288, -134, -1000, 1000, 90);
+            Add("customs", "Trailer Park", -211, -219, -1000, 1000, 90);
+            Add("customs", "Junk Bridge", -66, 46, -1000, 1000, 90);
+            Add("customs", "Repair Shop", 106, -90, -1000, 1000, 90);
+            Add("customs", "Sniper Ridge", 491, 63, -1000, 1000, 100);
+            Add("customs", "Old Construction", 75, -9, -1000, 1000, 90);
+            Add("customs", "Skeleton", 200, -13, -1000, 1000, 100);
+            Add("customs", "Warehouse 3", 390, -94, -1000, 1000, 100);
+            Add("customs", "Depot", 472, -67, -1000, 1000, 100);
+            Add("customs", "Warehouse 7", 555, -118, -1000, 1000, 100);
+            Add("customs", "Military Checkpoint", 572, 0, -1000, 1000, 100);
+            Add("customs", "Bus Station", 238, 53, -1000, 1000, 90);
+            Add("customs", "Warehouse 4", 333, -67, -1000, 1000, 100);
+            Add("customs", "Powerline Tower", 497, 110, -1000, 1000, 100);
+            Add("customs", "Warehouse 17", 46, -59, -1000, 1000, 90);
+            Add("factory", "Office Building", 21, 39, -1, 10000, 80);
+            Add("factory", "Main Office", 15.5, 39, 6, 10000, 80);
+            Add("factory", "Breach Room", 24.5, 39, 6, 10000, 80);
+            Add("factory", "Locked Office", 30.5, 39, 6, 10000, 80);
+            Add("factory", "North Stairs", 35, 39, -1, 10000, 80);
+            Add("factory", "South Stairs", 9, 39, -1, 10000, 80);
+            Add("factory", "Sky Bridge", 34, 26, 6, 10000, 80);
+            Add("factory", "Connector", 29.5, 17, -1, 10000, 80);
+            Add("factory", "Locker Rooms", 29, 41, 3, 5, 80);
+            Add("factory", "Sinks", 15, 41, 3, 5, 80);
+            Add("factory", "Hole", 20, 42, 3, 5, 80);
+            Add("factory", "Platform", -3, 37, -1, 5, 80);
+            Add("factory", "Servers", -21, 27, 3, 5, 80);
+            Add("factory", "Med Tent", -18, -29, -1, 2, 80);
+            Add("factory", "Silos", 4.5, 10.5, -1, 2, 100);
+            Add("factory", "Heli Crash", 30, -8.5, -1, 10000, 80);
+            Add("factory", "Pit", -1, 16, -10000, -2, 80);
+            Add("factory", "Underground Stash", -2, -24.5, -10000, -2, 80);
+            Add("factory", "Scav Bunker", -20.5, 23, -1, 2, 80);
+            Add("factory", "Blue Containers", -18, 50, -1, 2, 100);
+            Add("factory", "Wood Room", -45.5, 61, -1, 2, 80);
+            Add("factory", "Glass Hall", 68.25, -20, -1, 2, 80);
+            Add("factory", "Boilers", 56, 5, -1, 5, 80);
+            Add("factory", "Pumping Station", 41, -11, -1, 5, 80);
+            Add("factory", "East Halls", 44, -36, -1, 2, 80);
+            Add("factory", "Forklifts", 66, -42, -1, 2, 80);
+            Add("factory", "Rafters", 18, 4, 6, 10000, 100);
+            Add("interchange", "Power Station", -186.4, -318.7, -1, 10, 100);
+            Add("interchange", "Go Kart", 155, -253, -1, 10, 80);
+            Add("interchange", "Four Camp", 158, -78.5, -1, 10, 80);
+            Add("interchange", "Cargo Containers", 68.2, 312.9, -1, 10, 80);
+            Add("interchange", "Wall Break", -260.2, 123.8, -1, 10, 80);
+            Add("interchange", "Ramps", -175.5, 145.1, -1, 10, 80);
+            Add("interchange", "Oli Tower", 202.3, 219.4, -1, 10, 80);
+            Add("interchange", "Idea Tower", 46.5, -358.5, -1, 10, 80);
+            Add("interchange", "Scav Camp", 263.2, -11.1, -1, 10, 80);
+            Add("interchange", "Highway Construction", 373.5, -391.2, -1, 10, 100);
+            Add("interchange", "Garage A", 33, -222, -1000, 24, 80);
+            Add("interchange", "Garage B", 47, -112, -1000, 24, 80);
+            Add("interchange", "Garage C", 0, 47, -1000, 24, 80);
+            Add("interchange", "Garage D", 20, 138, -1000, 24, 80);
+            Add("interchange", "IDEA", -34, -235, 25, 33, 80);
+            Add("interchange", "Goshan", -115, -45, 25, 33, 80);
+            Add("interchange", "OLI", -28, 140, 25, 33, 80);
+            Add("interchange", "Nortex", 87, -165, 25, 33, 65);
+            Add("interchange", "TRend", 60, -152, 25, 33, 65);
+            Add("interchange", "Mode7", 69.5, -134, 25, 33, 65);
+            Add("interchange", "TTS", 19, -129, 25, 33, 65);
+            Add("interchange", "Book Store", -38, -129, 25, 33, 65);
+            Add("interchange", "Dino Clothes", 91, -119, 25, 33, 65);
+            Add("interchange", "EMERCOM", 18, -103, 25, 33, 65);
+            Add("interchange", "Kostin", -28, -103, 25, 33, 65);
+            Add("interchange", "Bizarro", -65, -103, 25, 33, 65);
+            Add("interchange", "Spiel", 92, -87, 25, 33, 65);
+            Add("interchange", "Voyage", -18, -87, 25, 33, 65);
+            Add("interchange", "Viking", 57, -66, 25, 33, 65);
+            Add("interchange", "Mantis", 13, -66, 25, 33, 65);
+            Add("interchange", "German", -18, -72, 25, 33, 65);
+            Add("interchange", "The National", 57, -32, 25, 33, 65);
+            Add("interchange", "Brutal", 13, -32, 25, 33, 65);
+            Add("interchange", "Kiba", -18, -25, 25, 33, 65);
+            Add("interchange", "Pretty Lights", -34, -20, 25, 33, 65);
+            Add("interchange", "Telespot", 92, -18, 25, 33, 65);
+            Add("interchange", "Revis", 62, -12, 25, 33, 65);
+            Add("interchange", "ADIK", 19, -6, 25, 33, 65);
+            Add("interchange", "Generic", -28, 0.5, 25, 33, 65);
+            Add("interchange", "Top Brand", 92, 15, 25, 33, 65);
+            Add("interchange", "Sports", 61, 15, 25, 33, 65);
+            Add("interchange", "Yushka", 70, 32, 25, 33, 65);
+            Add("interchange", "Rasmussen", 19.5, 26, 25, 33, 65);
+            Add("interchange", "Avokado", -37, 26, 25, 33, 65);
+            Add("interchange", "Boots 4 Life", 91, 55, 25, 33, 65);
+            Add("interchange", "Texho", 61, 50, 25, 33, 65);
+            Add("interchange", "Dom", 6, 49, 25, 33, 65);
+            Add("interchange", "Father & Sons", 38, -170, 34, 999, 65);
+            Add("interchange", "Tarkovstar", 69, -150, 34, 999, 65);
+            Add("interchange", "Eastland", 26, -149, 34, 999, 65);
+            Add("interchange", "Arena", 71, -130, 34, 999, 65);
+            Add("interchange", "ТАРЗДРАВ (Tarzdrav pharmacy)", 54, -128, 34, 999, 65);
+            Add("interchange", "МЕБЕЛЬ МК (MK Furniture)", 20, -128, 34, 999, 65);
+            Add("interchange", "Intourist", 69, -116, 34, 999, 65);
+            Add("interchange", "Burger Spot", -27, -103, 34, 999, 65);
+            Add("interchange", "FCK", 70, -94, 34, 999, 65);
+            Add("interchange", "McDaniels", 70, -87, 34, 999, 65);
+            Add("interchange", "Tarducks", 64, -69, 34, 999, 65);
+            Add("interchange", "Coffee Joy", 43, -69, 34, 999, 65);
+            Add("interchange", "Jacob & Jacob", 15, -74, 34, 999, 65);
+            Add("interchange", "ПУШКИН (Pushkin)", -34, -79, 34, 999, 65);
+            Add("interchange", "Sushi Huyushi", 64, -34, 34, 999, 65);
+            Add("interchange", "Underway", -17, -32, 34, 999, 65);
+            Add("interchange", "Burger House", 67, -23.5, 34, 999, 65);
+            Add("interchange", "Philly Cute", -34, -24, 34, 999, 65);
+            Add("interchange", "Shiccos", 67, -16, 34, 999, 65);
+            Add("interchange", "МУЗЕЙ ИСТОРИИ (History Museum)", 17, 0, 34, 999, 65);
+            Add("interchange", "Papillon", 92, 17, 34, 999, 65);
+            Add("interchange", "ЗАКРЫТО НА РЕМОНТ (closed for repairs)", 58, 13, 34, 999, 60);
+            Add("interchange", "НА-СВЯЗИ (Na-Svyazi phones)", 70, 27, 34, 999, 65);
+            Add("interchange", "СКОРО ОТКРЫТИЕ (opening soon)", 54, 24, 34, 999, 65);
+            Add("interchange", "Figaro", 19, 26, 34, 999, 65);
+            Add("interchange", "АПТЕКА (pharmacy)", 71, 47, 34, 999, 65);
+            Add("interchange", "SARA", 53, 47, 34, 999, 65);
+            Add("interchange", "Urban Clothes", 26, 46, 34, 999, 65);
+            Add("interchange", "TECHLIGHT", 91, 54, 34, 999, 65);
+            Add("interchange", "Fashion Store", 39, 67, 34, 999, 65);
+            Add("the-lab", "Parking", -230, -400, -0.8, 2, 90);
+            Add("the-lab", "Vestibules #1", -246, -379, -0.8, 2, 90);
+            Add("the-lab", "Vestibules #2", -216, -379, -0.8, 2, 90);
+            Add("the-lab", "Main Working Area", -172, -342, -0.8, 2, 90);
+            Add("the-lab", "Negotiation Room", -148, -398, -0.8, 2, 90);
+            Add("the-lab", "Infirmary Lvl 1", -130, -398, -0.8, 2, 90);
+            Add("the-lab", "Test Room", -130, -356, -0.8, 2, 90);
+            Add("the-lab", "Server Room", -125, -308, -0.8, 2, 90);
+            Add("the-lab", "Warehouse Tunnels", -116, -266, -0.8, 2, 90);
+            Add("the-lab", "Warehouse", -163, -269, -0.8, 2, 90);
+            Add("the-lab", "Warehouse Gate", -170, -248, -0.8, 2, 90);
+            Add("the-lab", "Lecture Hall", -207, -305, -0.8, 2, 90);
+            Add("the-lab", "Recreation Area", -221, -343, -0.8, 2, 90);
+            Add("the-lab", "Gym", -236, -302, -0.8, 2, 90);
+            Add("the-lab", "Men's Locker Room", -241, -280, -0.8, 2, 90);
+            Add("the-lab", "Women's Locker Room", -232, -280, -0.8, 2, 90);
+            Add("the-lab", "Boiler Room", -259, -366, -1000, 2, 90);
+            Add("the-lab", "Security Barracks", -260, -319, -0.8, 2, 90);
+            Add("the-lab", "Reception", -260, -342, -0.8, 2, 90);
+            Add("the-lab", "Administrative Office", -260, -364, 3, 1000, 90);
+            Add("the-lab", "Security Office", -254, -320, 3, 1000, 90);
+            Add("the-lab", "Security #1", -244, -378, 3, 1000, 90);
+            Add("the-lab", "Security #2", -215, -379, 3, 1000, 90);
+            Add("the-lab", "Conference Room", -229, -343, 3, 1000, 90);
+            Add("the-lab", "Cafeteria", -219, -302, 3, 1000, 90);
+            Add("the-lab", "Offices #1", -189, -401, 3, 1000, 90);
+            Add("the-lab", "Offices #2", -149, -401, 3, 1000, 90);
+            Add("the-lab", "Infirmary Lvl 2", -130, -401, 3, 1000, 90);
+            Add("the-lab", "Sterile Laboratory", -130, -361, 3, 1000, 90);
+            Add("the-lab", "Control Room", -169, -288, 3, 1000, 90);
+            Add("the-lab", "Corridor To Building #2", -250, -281, 3, 1000, 90);
+            Add("lighthouse", "Train Yard", -30, -882, -1000, 1000, 100);
+            Add("lighthouse", "Drug Lab", -120, -841, -1000, 1000, 100);
+            Add("lighthouse", "Water Treatment", -65, -600, -1000, 1000, 100);
+            Add("lighthouse", "Plant 1", 40, -618, -1000, 1000, 100);
+            Add("lighthouse", "Plant 2", -97, -737, -1000, 1000, 100);
+            Add("lighthouse", "Plant 3", -189, -665, -1000, 1000, 100);
+            Add("lighthouse", "Pipes", -182, -552, -1000, 1000, 100);
+            Add("lighthouse", "Gunner Nest", 18, -453, -1000, 1000, 100);
+            Add("lighthouse", "Island", -177, -356, -1000, 1000, 100);
+            Add("lighthouse", "Cabins", -278, -323, -1000, 1000, 100);
+            Add("lighthouse", "Cottages", -162, -225, -1000, 1000, 100);
+            Add("lighthouse", "Convenience", -55, -288, -1000, 1000, 100);
+            Add("lighthouse", "Red Brick", -75, -284, -1000, 1000, 100);
+            Add("lighthouse", "Hillside", -151, -243, -1000, 1000, 100);
+            Add("lighthouse", "Boathouses", 125, -153, -1000, 1000, 100);
+            Add("lighthouse", "Dead Tree", 62, -60, -1000, 1000, 100);
+            Add("lighthouse", "Construction", 0, -188, -1000, 1000, 100);
+            Add("lighthouse", "Pikes Peak Resort", -107, -53, -1000, 1000, 100);
+            Add("lighthouse", "Grand Chalet", -133, 100, -1000, 1000, 100);
+            Add("lighthouse", "Tennis Court", -70, 129, -1000, 1000, 100);
+            Add("lighthouse", "Lightkeeper Island", 382, 496, -1000, 1000, 100);
+            Add("lighthouse", "Crash Site", -125, 296, -1000, 1000, 100);
+            Add("reserve", "K Buildings", 28, -102, -6, 1000, 100);
+            Add("reserve", "White Queen", -25, 180, -6, 1000, 100);
+            Add("reserve", "White Pawn", -104, 93, -6, 1000, 100);
+            Add("reserve", "Black Bishop", -140, -14.5, -6, 1000, 100);
+            Add("reserve", "White Bishop", -67, -30, -6, 1000, 100);
+            Add("reserve", "White King", -49.5, 15.5, -6, 1000, 100);
+            Add("reserve", "Black Knight", 14.5, -10.8, -6, 1000, 100);
+            Add("reserve", "White Knight", 82.2, -30.2, -6, 1000, 100);
+            Add("reserve", "White Rook", 149, -124, -6, 1000, 100);
+            Add("reserve", "Train Station", 161, -149, -6, 1000, 80);
+            Add("reserve", "Black Pawn", -165, 57, -6, 1000, 100);
+            Add("reserve", "Barracks", 167, -222, -6, 1000, 100);
+            Add("reserve", "E1 Bunkers", -220, -13, -6, 1000, 100);
+            Add("reserve", "E2 Bunkers", 173, -3, -6, 1000, 100);
+            Add("reserve", "д - Warehouse Bunkers", 80, -167, -6, 1000, 100);
+            Add("reserve", "Garage", 96, 30, -6, 1000, 80);
+            Add("reserve", "Mechanic", 55.5, 60.6, -6, 1000, 80);
+            Add("reserve", "Gas Station", 29.7, 29.5, -6, 1000, 80);
+            Add("reserve", "Shipping Yard", -31, -150, -6, 1000, 80);
+            Add("reserve", "K1", -1, -71, -6, 1000, 80);
+            Add("reserve", "K2", 66, -90, -6, 1000, 80);
+            Add("reserve", "K3", -5.5, -94, -6, 1000, 80);
+            Add("reserve", "K4", 60, -112, -6, 1000, 80);
+            Add("reserve", "K5", -10.5, -115, -6, 1000, 80);
+            Add("reserve", "K6", 54, -132, -6, 1000, 80);
+            Add("reserve", "Dome", -8.5, 175, -6, 1000, 80);
+            Add("reserve", "Tarmac", -120, 37, -6, 1000, 80);
+            Add("shoreline", "Resort", -258.2, -71.2, -4, -2, 100);
+            Add("shoreline", "Power Station", -215.8, 178.4, -4, -2, 100);
+            Add("shoreline", "Gas Station", -189.3, 420, -4, -2, 100);
+            Add("shoreline", "Weather Station", -496, 257, -4, -2, 100);
+            Add("shoreline", "Radio Tower", -708.9, 93.91, -4, -2, 100);
+            Add("shoreline", "Swamp", 326, -118.5, -4, -2, 100);
+            Add("shoreline", "Village", 418.4, 118, -4, -2, 100);
+            Add("shoreline", "Cabins", 288, 144, -4, -2, 100);
+            Add("shoreline", "Cottages", 128, 93, -4, -2, 100);
+            Add("shoreline", "Tank Bridge", -355, 188, -4, -2, 100);
+            Add("shoreline", "Pier", -338.6, 525, -4, -2, 100);
+            Add("shoreline", "Scav Island", 216, 424, -4, -2, 100);
+            Add("shoreline", "Bus Stop", -96, -6, -4, -2, 100);
+            Add("shoreline", "Construction", 52, 134, -4, -2, 100);
+            Add("shoreline", "Bunker", -153, -290, -4, -2, 100);
+            Add("shoreline", "Crane", -625, 484, -4, -2, 100);
+            Add("shoreline", "Scav Farm", -622, -202, -4, -2, 100);
+            Add("shoreline", "West Wing", -171, -83, -100, 100, 100);
+            Add("shoreline", "East Wing", -329, -83, -100, 100, 100);
+            Add("shoreline", "Admin", -252, -146, -100, 100, 100);
+            Add("woods", "Sawmill", 10, -3, -1000, 1000, 100);
+            Add("woods", "Scav Town", -485, -390, -1000, 1000, 100);
+            Add("woods", "Old Sawmill", -517, -210, -1000, 1000, 100);
+            Add("woods", "Cultist Village", -80, -680, -1000, 1000, 100);
+            Add("woods", "USEC Camp", 290, -475, -1000, 1000, 100);
+            Add("woods", "Military Camp", -188, 235, -1000, 1000, 100);
+            Add("woods", "Ponds", -5, -515, -1000, 1000, 80);
+            Add("woods", "Crash Site", -252, -37, -1000, 1000, 80);
+            Add("woods", "Checkpoint", 239, -65, -1000, 1000, 70);
+            Add("woods", "Shack", 244, 125, -1000, 1000, 70);
+            Add("woods", "Lumber", -16, -122, -1000, 1000, 70);
+            Add("woods", "Cabins", -3, -74, -1000, 1000, 70);
+            Add("woods", "Bus Stop", -234, 357, -1000, 1000, 70);
+            Add("woods", "Jaeger's Camp", -327, 19, -1000, 1000, 70);
+            Add("woods", "Sniper Rock", 85, -147, -1000, 1000, 70);
+            Add("woods", "Convoy", 200, -606, -1000, 1000, 70);
+        }
+    }
+}

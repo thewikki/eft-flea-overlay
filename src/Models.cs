@@ -163,6 +163,7 @@ namespace TarkovOverlay
         public List<string> PinnedTasks { get; set; }
         public List<string> RecentSearches { get; set; }
         public bool LootLegendHidden { get; set; }
+        public bool MapNamesHidden { get; set; }
         public bool RememberButtons { get; set; } // Keep the map buttons as they were at the last start
         public List<string> LayersOn { get; set; }
         public bool HideFinishedQuests { get; set; } // In the Items list
