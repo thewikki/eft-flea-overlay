@@ -137,7 +137,7 @@ namespace TarkovOverlay
                     _itemsMode = mode;
                     if (r.Changed) MemoryTrim.Schedule();
                 }
-                if (changed && _isSheetExpanded && _activeBottomTab == "items") RebuildBottomList();
+                if (changed && _isSheetExpanded && (_activeBottomTab == "items" || _activeBottomTab == "stash")) RebuildBottomList();
             }));
         }
 

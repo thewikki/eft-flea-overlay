@@ -3,7 +3,7 @@
 A lightweight, **100% external** Apple Dynamic Island–styled Windows companion overlay for **Escape from Tarkov** with two seamless features:
 
 1. **Dynamic Island Cursor Price Tooltip:** Hover over any sellable item (Flea Market or Trader) to see the live **most recent lowest Flea price** (with live `$` / `€` equivalents) vs the **highest offer across all 9 traders**, highlighted in **Apple Yellow** for items averaging **≥ 20,000 ₽ per 1×1 slot**.
-2. **2nd-Monitor Frameless Photo-Realistic Raid Map + Dynamic Island Notch:** Full-bleed rounded photo-realistic Tarkov terrain (adaptive aspect ratio per map) paired with a floating jet-black **Dynamic Island Notch** (`#F8000000`, `22px` corners, glowing status dot, clickable map picker, inline `LOCKED`/`AUTO` chip, nearest PMC threat, and facing/coords), symmetrical corner pills (`↑N | Del:ON/OFF` and `★ Tasks | Boss | Mines | – | ×`), and a slim 2-column **Bottom Dynamic Island Dock** (Nearest Extract | Pinned/Nearest Quest) that expands into a searchable hairline Extracts & Tasks sheet on click. Passively detects the map you queued into from Tarkov's read-only `Logs` folder and locks your raid map so moving mid-raid **never jumps maps**, while drawing **highlighted Quest Item (`★` gold) & Task (`◆` purple) buildings**, **Boss spawn zones**, and **Minefield/Sniper borders**. Cursor price tooltips stay strictly on your primary monitor.
+2. **2nd-Monitor Frameless Photo-Realistic Raid Map + Dynamic Island Notch:** Full-bleed rounded photo-realistic Tarkov terrain (adaptive aspect ratio per map) paired with a floating jet-black **Dynamic Island Notch** (`#F8000000`, `22px` corners, glowing status dot, clickable map picker, inline `LOCKED`/`AUTO` chip, nearest PMC threat, and facing/coords), symmetrical corner pills (`↑N | Del:ON/OFF` and `★ Tasks | Boss | Mines | – | ×`), and a slim **Bottom Dynamic Island Dock** with the tabs `Extracts | Tasks | Keys | Loot | Items | Stash`: click a tab or the arrow on the right to open its list. Passively detects the map you queued into from Tarkov's read-only `Logs` folder and locks your raid map so moving mid-raid **never jumps maps**, while drawing **highlighted Quest Item (`★` gold) & Task (`◆` purple) buildings**, **Boss spawn zones**, and **Minefield/Sniper borders**. Cursor price tooltips stay strictly on your primary monitor.
 
 > **Windows 11 PrintScreen Tip:** Windows 11 intercepts `PrintScreen` by default to open Snipping Tool before Tarkov sees it. Either:
 > - **Option A (Easiest):** In Tarkov, go to `Settings -> Controls -> Take screenshot` and rebind it to **`F12`** or **`Insert`**, OR
@@ -39,6 +39,8 @@ Labyrinth, Terminal and Icebreaker are included. tarkov.dev has no extracts or c
 
 The overlay reads started, finished and failed quests from Tarkov's own log files, so finished quests drop out of `To do` and active ones come first. Only quests in the logs still on your PC are known; when a quest is active, the ones it needs count as finished. PvP, PvE and PvP season characters are kept apart, and the character you played last is used. Click `○` beside a task to change it by hand (`○` open, `◐` active, `✓` finished). `Reset` (click twice) forgets the progress and marked items of this character. A new quest that tarkov.dev does not list yet cannot be shown.
 
+Quests without an exact spot, such as "eliminate Scavs on Customs", are in the list of their map as `ANYWHERE ON THIS MAP`; quests that use an extract point to that extract. Active quests that work on every map are at the bottom under `ON ANY MAP`.
+
 ## Items
 
 Open the drawer and choose `Items` to search any item: its lowest Flea price, the best trader, and every quest that needs it. Finished quests stay in the list crossed out; `Finished quests: shown` hides them. You can search a quest's name too. With an empty search box the list shows all quests that need items, active ones first.
@@ -63,7 +65,7 @@ After a raid screenshot, a dotted green line leads from you to the closest extra
 
 ## Keys
 
-Open the drawer at the bottom of the map and choose `Keys` for every key used on that map: the room or building it opens, how far away it is after a raid screenshot, and the quests that use it. `Quest` means the quest needs the door it opens; `Find or hand in` means it wants the key itself. Finished quests are left out. Click a key to zoom to its door, and right-click the bottom left of the dock to clear it. The `Keys` button at the top right marks all locks on the map (purple = quest key).
+Open the drawer at the bottom of the map and choose `Keys` for every key used on that map: the room or building it opens, how far away it is after a raid screenshot, and the quests that use it. `Quest` means the quest needs the door it opens; `Find or hand in` means it wants the key itself. Finished quests are left out. Click a key to zoom to its door, and the `×` above the tabs to clear it. The `Keys` button at the top right marks all locks on the map (purple = quest key).
 
 ## Stash
 
@@ -71,6 +73,8 @@ Take a Tarkov screenshot of your character screen (`GEAR`) outside a raid. The o
 
 - `✓ found in raid` and `not found in raid` are counted separately. Quests that need found-in-raid items only get checked ones; other quests use unchecked items first. The mark is yellow when a quest you have now wants the item.
 - The boxes in `Items` fill in from your stash. One item is never used for two quests, and active quests go first.
+- An item that is cut off at the bottom edge is recognised by its name and picture; its checkmark is filled in by the next picture that shows it, or you answer it in the list.
+- `Delete all` (click twice) empties the list and moves the stash screenshots it was read from to the Recycle Bin, so you can start over after reorganizing.
 - An open container, such as a Scav Junk box, gets its own list. Close it for a picture of the stash behind it.
 - When two items share a short name, their pictures are compared with the ones from tarkov.dev. If it is still not certain, the tab asks.
 - The value is an estimate: guns without your changes, and used items as if they were full. Items cut off at the edge of the picture are skipped.

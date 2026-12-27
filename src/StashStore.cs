@@ -14,12 +14,15 @@ namespace TarkovOverlay
         public List<int> RowsSeen { get; set; }
         public int NextBox { get; set; }
         public DateTime? UpdatedUtc { get; set; }
+        public DateTime? ClearedUtc { get; set; } // Older screenshots are not read again
+        public List<string> Files { get; set; }  // The screenshots it came from
 
         public StashProfile()
         {
             Items = new List<StashItem>();
             Boxes = new List<StashBox>();
             RowsSeen = new List<int>();
+            Files = new List<string>();
             NextBox = 1;
         }
     }
@@ -54,7 +57,7 @@ namespace TarkovOverlay
 
         public void Clear(string profile)
         {
-            _profiles[profile] = new StashProfile();
+            _profiles[profile] = new StashProfile { ClearedUtc = DateTime.UtcNow };
             Save();
         }
 
@@ -79,13 +82,16 @@ namespace TarkovOverlay
             if (handler != null) handler();
         }
 
-        public void Add(string profile, StashShot shot)
+        // Returns how many squares hold something that is still not known
+        public int Add(string profile, StashShot shot, string file = null)
         {
             StashProfile p = Of(profile);
             if (shot.Box != null) AddBox(p, shot);
-            if (shot.HasStash) AddStash(p, shot);
+            int unknown = shot.HasStash ? AddStash(p, shot) : 0;
+            if (file != null && !p.Files.Contains(file)) p.Files.Add(file);
             p.UpdatedUtc = DateTime.UtcNow;
             Save();
+            return unknown;
         }
 
         // A correction made by hand stays as long as the same thing is seen in the same place
@@ -106,7 +112,7 @@ namespace TarkovOverlay
             return a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H;
         }
 
-        private static void AddStash(StashProfile p, StashShot shot)
+        private static int AddStash(StashProfile p, StashShot shot)
         {
             List<StashItem> old = p.Items.FindAll(delegate(StashItem i) { return i.Area == "stash"; });
             List<StashItem> seen = shot.Items.FindAll(delegate(StashItem i) { return i.Area == "stash"; });
@@ -124,16 +130,22 @@ namespace TarkovOverlay
             }
             if (shot.FirstRow + shift < 0) shift = 0;
             foreach (StashItem i in seen) i.Y += shift;
+            // What was seen completely before is better than what now shows only partly
+            seen.RemoveAll(delegate(StashItem i)
+            {
+                return i.Cut && old.Exists(delegate(StashItem o) { return !o.Cut && o.X == i.X && o.Y == i.Y && o.W == i.W && o.Ids.Count > 0 && i.Ids.Contains(o.Ids[0]); });
+            });
 
             int first = shot.FirstRow + shift, last = shot.LastRow + shift;
             foreach (StashItem o in old)
             {
                 bool replaced = seen.Exists(delegate(StashItem i) { return Overlap(i, o); });
-                if (!replaced && o.Y >= first && o.Y + o.H - 1 <= last)
+                bool shown = shot.Items.Exists(delegate(StashItem i) { return i.Cut && i.X == o.X && i.Y == o.Y; });
+                if (!replaced && !shown && o.Y >= first && o.Y + o.H - 1 <= last)
                 {
                     // Gone, unless its squares still hold something that could not be read this time
                     bool there = true;
-                    for (int r = 0; r < o.H; r++) for (int c = 0; c < o.W; c++) there &= shot.Unread.Contains((o.Y + r - shift) * Columns + o.X + c);
+                    for (int r = 0; r < o.H; r++) for (int c = 0; c < o.W; c++) there &= shot.Unread.Contains((o.Y + r - shift) * Columns + o.X + c) || shot.Hanging.Contains((o.Y + r - shift) * Columns + o.X + c);
                     replaced = !there;
                 }
                 if (replaced) p.Items.Remove(o);
@@ -143,9 +155,27 @@ namespace TarkovOverlay
                 KeepCorrection(old, i);
                 p.Items.Add(i);
             }
+            // The lower part of an item that was cut off in the picture before
+            foreach (StashItem i in p.Items)
+            {
+                StashItem check = null;
+                // The height of a gun depends on its parts, so its lower edge can be further down
+                for (int h = i.H; check == null && h < i.H + 3 && i.Area == "stash" && i.Cut && i.Fir == "unsure"; h++) shot.Checks.TryGetValue((i.Y + h - 1 - shift) * Columns + i.X + i.W - 1, out check);
+                if (check == null) continue;
+                i.Fir = check.Fir;
+                i.Needed = check.Needed;
+            }
             p.Rows = p.Rows > 0 && Math.Abs(p.Rows - shot.Rows) <= 1 ? Math.Max(p.Rows, last + 1) : shot.Rows;
             for (int r = first; r <= last; r++) if (!p.RowsSeen.Contains(r)) p.RowsSeen.Add(r);
             p.RowsSeen.RemoveAll(delegate(int r) { return r >= p.Rows; });
+
+            int unknown = 0;
+            foreach (int s in shot.Unread)
+            {
+                int x = s % Columns, y = s / Columns + shift;
+                if (!shot.Hanging.Contains(s) && !p.Items.Exists(delegate(StashItem i) { return i.Area == "stash" && x >= i.X && x < i.X + i.W && y >= i.Y && y < i.Y + i.H; })) unknown++;
+            }
+            return unknown;
         }
 
         private static void AddBox(StashProfile p, StashShot shot)

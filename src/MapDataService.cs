@@ -18,6 +18,7 @@ namespace TarkovOverlay
     public class MapExtractPoint
     {
         public string Name { get; set; }
+        public string GameName { get; set; } // Its name in the game's files
         public string Faction { get; set; } // "pmc", "scav", "shared" or "transit"
         public double X { get; set; }
         public double Y { get; set; }
@@ -96,7 +97,8 @@ namespace TarkovOverlay
         public string TaskName { get; set; }
         public string ObjectiveText { get; set; }
         public string QuestItemName { get; set; }
-        public string Kind { get; set; } // "quest_item", "plant_mark", "visit"
+        public string Kind { get; set; } // "quest_item", "plant_mark", "visit", "extract"
+        public bool NoPlace { get; set; } // The quest is for this map (or any map), but not for one spot on it
         public double X { get; set; }
         public double Y { get; set; }
         public double Z { get; set; }
@@ -166,6 +168,7 @@ namespace TarkovOverlay
         public List<MapHazardZone> Hazards { get; set; }
         public List<MapBossZone> BossZones { get; set; }
         public List<MapTaskSpot> Tasks { get; set; }
+        public List<MapTaskSpot> AnyMapTasks { get; set; } // Quests that are not tied to a map, shared by all maps
         public List<MapKey> Keys { get; set; }
         public List<MapExtractPoint> Transits { get; set; }
         public List<MapLootGroup> Loot { get; set; }
@@ -179,6 +182,7 @@ namespace TarkovOverlay
             Hazards = new List<MapHazardZone>();
             BossZones = new List<MapBossZone>();
             Tasks = new List<MapTaskSpot>();
+            AnyMapTasks = new List<MapTaskSpot>();
             Keys = new List<MapKey>();
             Transits = new List<MapExtractPoint>();
             Loot = new List<MapLootGroup>();
@@ -331,6 +335,7 @@ namespace TarkovOverlay
                             MapExtractPoint ep = new MapExtractPoint
                             {
                                 Name = ResolveEn(en, rawExName, rawExName),
+                                GameName = rawExName.Trim(),
                                 Faction = GetString(ex, "faction").ToLowerInvariant(),
                                 X = GetDouble(pos, "x"),
                                 Y = GetDouble(pos, "y"),
@@ -872,6 +877,8 @@ namespace TarkovOverlay
             if (!data.ContainsKey("tasks") || !(data["tasks"] is Dictionary<string, object>)) return;
             Dictionary<string, object> tasksDict = (Dictionary<string, object>)data["tasks"];
 
+            List<MapTaskSpot> anyMap = new List<MapTaskSpot>();
+            foreach (TarkovMapData m in mapById.Values) m.AnyMapTasks = anyMap;
             Dictionary<string, HashSet<string>> dedupPerMap = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 
             foreach (KeyValuePair<string, object> kv in tasksDict)
@@ -881,6 +888,7 @@ namespace TarkovOverlay
                 string taskName = ResolveEn(ten, GetString(task, "name"), "");
                 if (string.IsNullOrEmpty(taskName)) continue;
                 if (!task.ContainsKey("objectives") || !(task["objectives"] is ArrayList)) continue;
+                AddExtractSpots(task, kv.Key, taskName, ten, mapById);
 
                 foreach (object objRaw in (ArrayList)task["objectives"])
                 {
@@ -1011,7 +1019,66 @@ namespace TarkovOverlay
                         }
                     }
                 }
+                AddTasksWithoutPlace(task, kv.Key, taskName, ten, mapById, anyMap);
             }
+        }
+
+        // "Use the paid vehicle extraction": the spot is that extract
+        private static void AddExtractSpots(Dictionary<string, object> task, string id, string taskName, Dictionary<string, string> ten, Dictionary<string, TarkovMapData> mapById)
+        {
+            foreach (object raw in GetList(task, "objectives"))
+            {
+                Dictionary<string, object> obj = raw as Dictionary<string, object>;
+                string exit = obj == null ? "" : GetString(obj, "exitName").Trim();
+                if (exit.Length == 0) continue;
+                foreach (TarkovMapData map in MapsOf(obj, mapById))
+                {
+                    MapExtractPoint ex = map.Extracts.Find(delegate(MapExtractPoint e) { return string.Equals(e.GameName, exit, StringComparison.OrdinalIgnoreCase); });
+                    if (ex == null) continue;
+                    map.Tasks.Add(new MapTaskSpot { QuestId = id, TaskName = taskName, ObjectiveText = ResolveEn(ten, GetString(obj, "description"), ""), QuestItemName = "", Kind = "extract", X = ex.X, Y = ex.Y, Z = ex.Z });
+                }
+            }
+        }
+
+        private static List<TarkovMapData> MapsOf(Dictionary<string, object> obj, Dictionary<string, TarkovMapData> mapById)
+        {
+            List<TarkovMapData> maps = new List<TarkovMapData>();
+            foreach (object id in GetList(obj, "maps"))
+            {
+                TarkovMapData m;
+                if (id is string && mapById.TryGetValue((string)id, out m) && !maps.Contains(m)) maps.Add(m);
+            }
+            return maps;
+        }
+
+        // One line for a quest on each map where it has something to do but no spot, such as "eliminate 5 Scavs on Customs"
+        private static void AddTasksWithoutPlace(Dictionary<string, object> task, string id, string taskName, Dictionary<string, string> ten, Dictionary<string, TarkovMapData> mapById, List<MapTaskSpot> anyMap)
+        {
+            Dictionary<TarkovMapData, List<string>> texts = new Dictionary<TarkovMapData, List<string>>();
+            List<string> all = new List<string>();
+            foreach (object raw in GetList(task, "objectives"))
+            {
+                Dictionary<string, object> obj = raw as Dictionary<string, object>;
+                if (obj == null) continue;
+                string text = ResolveEn(ten, GetString(obj, "description"), "");
+                if (text.Length > 0 && !all.Contains(text)) all.Add(text);
+                foreach (TarkovMapData map in MapsOf(obj, mapById))
+                {
+                    if (!texts.ContainsKey(map)) texts[map] = new List<string>();
+                    if (text.Length > 0 && !texts[map].Contains(text)) texts[map].Add(text);
+                }
+            }
+            TarkovMapData own;
+            if (texts.Count == 0 && mapById.TryGetValue(GetString(task, "map"), out own)) texts[own] = all;
+
+            bool placed = false;
+            foreach (TarkovMapData map in mapById.Values) placed |= map.Tasks.Exists(delegate(MapTaskSpot t) { return t.QuestId == id; });
+            foreach (KeyValuePair<TarkovMapData, List<string>> kv in texts)
+            {
+                if (kv.Key.Tasks.Exists(delegate(MapTaskSpot t) { return t.QuestId == id; })) continue;
+                kv.Key.Tasks.Add(new MapTaskSpot { QuestId = id, TaskName = taskName, ObjectiveText = string.Join(" · ", kv.Value), QuestItemName = "", Kind = "visit", NoPlace = true });
+            }
+            if (texts.Count == 0 && !placed) anyMap.Add(new MapTaskSpot { QuestId = id, TaskName = taskName, ObjectiveText = string.Join(" · ", all), QuestItemName = "", Kind = "visit", NoPlace = true });
         }
 
         private static bool AddDedupKey(Dictionary<string, HashSet<string>> dedupPerMap, string norm, string taskName, string desc, double cx, double cz)

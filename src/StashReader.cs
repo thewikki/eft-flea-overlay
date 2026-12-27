@@ -24,6 +24,7 @@ namespace TarkovOverlay
         public string Fir { get; set; }  // Found in raid: "yes", "no" or "unsure"
         public bool Needed { get; set; } // Yellow checkmark: a quest you have now wants it
         public bool ByHand { get; set; } // Corrected by the player
+        public bool Cut { get; set; }    // The bottom was outside the picture, with the number and the checkmark
 
         public StashItem()
         {
@@ -49,6 +50,8 @@ namespace TarkovOverlay
         public int Rows, FirstRow, LastRow; // Stash rows that are completely in view
         public HashSet<int> Unread = new HashSet<int>(); // Stash squares with something on them that was not read: row * 10 + column
         public HashSet<int> Hanging = new HashSet<int>(); // The unread squares of items that start above the picture
+        public Dictionary<int, StashItem> Checks = new Dictionary<int, StashItem>(); // Checkmarks of items that start above the picture, by their bottom right square
+        public int StacksMissed; // Ammo or money without a readable number, counted as 1
         public int CutOff;     // Items partly outside the picture
     }
 
@@ -59,6 +62,8 @@ namespace TarkovOverlay
         private const double Cell = 84; // All sizes are for a 1440 pixels high picture
         private static readonly Rectangle GearPanel = new Rectangle(16, 67, 1610, 1199);
         private static readonly Rectangle StashPanel = new Rectangle(1687, 105, 841, 1157);
+        private static readonly Rectangle ScrollTrack = new Rectangle(2532, 108, 8, 1153);
+
         private readonly HoverOcrScanner _scanner = new HoverOcrScanner();
         private readonly Dictionary<string, float[]> _pictures = new Dictionary<string, float[]>();
         private readonly object _lock = new object();
@@ -70,6 +75,7 @@ namespace TarkovOverlay
 
         private Pixels _px;
         private double _k;
+        private int _stacksMissed;
         private int _faint = 62; // The frame of an item is at least this bright
         private int _shift; // Extra width of a screen wider than 16:9
 
@@ -137,6 +143,7 @@ namespace TarkovOverlay
         private StashShot Read(Bitmap full, List<FleaItemResult> items)
         {
             StashShot shot = new StashShot();
+            _stacksMissed = 0;
             Index(items);
             _k = full.Height / 1440.0;
             _shift = full.Width - Px(2560);
@@ -205,10 +212,12 @@ namespace TarkovOverlay
                     it.Y = (int)Math.Round((f.Box.Top - boxGrid.Top) / (Cell * _k));
                     shot.Items.Add(it);
                 }
+                shot.StacksMissed = _stacksMissed;
                 return shot;
             }
 
             ReadStash(shot, found, phrases, full, stash);
+            shot.StacksMissed = _stacksMissed;
             return shot;
         }
 
@@ -311,7 +320,7 @@ namespace TarkovOverlay
         }
 
         // The frame of an item is brighter than both sides of it; lines inside an item or between empty squares are much fainter
-        private bool LineAt(int at, int from, int to, bool vertical)
+        private bool LineAt(int at, int from, int to, bool vertical, bool textAfter = false)
         {
             int side = Math.Max(3, Px(4)), hits = 0, n = 0;
             for (int i = from; i <= to; i += 2)
@@ -320,7 +329,7 @@ namespace TarkovOverlay
                 int c = vertical ? _px.Max(at, i) : _px.Max(i, at);
                 if (c < _faint) continue;
                 int a = vertical ? _px.Max(at - side, i) : _px.Max(i, at - side);
-                int b = vertical ? _px.Max(at + side, i) : _px.Max(i, at + side);
+                int b = textAfter ? a : vertical ? _px.Max(at + side, i) : _px.Max(i, at + side);
                 if (c > Math.Min(a, b) + 14 && c + 25 > Math.Max(a, b)) hits++;
             }
             return n > 0 && hits >= n * 0.6;
@@ -332,7 +341,7 @@ namespace TarkovOverlay
             int cell = Px(Cell), right = -1, top = -1;
             for (int y = name.Box.Top - 1; y >= name.Box.Top - Px(8); y--)
             {
-                if (HLine(y, name.Box.Right - Px(55), name.Box.Right, 0)) { top = y; break; }
+                if (LineAt(y, name.Box.Right - Px(55), name.Box.Right, false, true)) { top = y; break; } // The name can almost touch this line
             }
             if (top < 0) return null;
             for (int x = name.Box.Right - Px(3); x <= name.Box.Right + Px(8); x++)
@@ -364,8 +373,11 @@ namespace TarkovOverlay
                 if (y > panel.Bottom + slack) { f.Cut = true; bottom = panel.Bottom; break; }
                 for (int o = 0; o <= slack && bottom < 0; o++)
                 {
-                    if (LineAt(y - o, right - cell + Px(6), right - Px(4), false)) bottom = y - o;
-                    else if (LineAt(y + o, right - cell + Px(6), right - Px(4), false)) bottom = y + o;
+                    // Under the line can be the name of the next item, which almost touches it
+                    foreach (int at in new int[] { y - o, y + o })
+                    {
+                        if (bottom < 0 && (LineAt(at, right - cell + Px(6), right - Px(4), false) || LineAt(at, right - cell + Px(6), right - Px(4), false, true))) bottom = at;
+                    }
                 }
             }
             if (bottom < 0) return null;
@@ -435,8 +447,9 @@ namespace TarkovOverlay
             if (from < 0 || to - from < Px(20)) return;
             double thumb = to - from + 1, track = panel.Height;
             if (thumb > track - 3) return;
-            length = track * track / thumb;
-            offset = Math.Max(0, Math.Min(1, (from - panel.Top) / (track - thumb))) * (length - track);
+            double extra = Px(22); // The thumb is drawn a little longer than the part of the stash it stands for
+            length = track * (track - extra) / Math.Max(1, thumb - extra);
+            offset = Math.Max(0, Math.Min(1, (from - panel.Top) / (track - thumb)));
         }
 
         private void ReadStash(StashShot shot, List<Found> all, List<Phrase> phrases, Bitmap full, Rectangle stash)
@@ -451,7 +464,7 @@ namespace TarkovOverlay
             if (found.Count == 0) return;
             // All items share one grid: the most common distance from a cell line is the grid's
             int[] votes = new int[(int)Math.Ceiling(cell) + 1];
-            foreach (Found f in found) votes[(int)Math.Round((f.Box.Top - stash.Top) % cell)]++;
+            foreach (Found f in found) votes[(int)Math.Round((f.Box.Top - stash.Top + cell) % cell)]++; // Can be a pixel above the panel
             int phase = 0, best = -1;
             for (int i = 0; i < votes.Length; i++)
             {
@@ -459,9 +472,11 @@ namespace TarkovOverlay
                 if (v > best) { best = v; phase = i; }
             }
 
-            ReadScrollBar(Px(2536) + _shift, stash, out offset, out length);
-            int rows = (int)Math.Round(length / cell);
-            if (length > stash.Height) offset *= (rows * cell - stash.Height) / (length - stash.Height);
+            if (phase > cell - Px(9)) phase -= (int)Math.Round(cell); // The first row starts just above the panel
+
+            ReadScrollBar(Px(2536) + _shift, Scale(ScrollTrack, _shift), out offset, out length);
+            int rows = (int)Math.Round(length * stash.Height / Px(ScrollTrack.Height) / cell);
+            offset *= Math.Max(0, rows * cell - stash.Height);
             int firstRow = (int)Math.Round((offset + phase) / cell); // The first row whose top line is in view
             int visible = (int)Math.Floor((stash.Height - phase + Px(4)) / cell);
             shot.HasStash = true;
@@ -469,42 +484,38 @@ namespace TarkovOverlay
             shot.FirstRow = firstRow;
             shot.LastRow = firstRow + visible - 1;
 
+            // Of the row at the bottom edge often only a part shows; with the names in it that is enough to know what is there
+            bool partly = stash.Bottom - (stash.Top + phase + visible * cell) >= Px(26);
+            if (partly) shot.LastRow++;
+
             HashSet<int> covered = new HashSet<int>();
-            foreach (Found f in found)
+            foreach (Found f in found) Place(shot, f, phrases, full, stash, phase, firstRow, covered);
+            for (int row = 0; row < visible + (partly ? 1 : 0); row++)
             {
-                if (f.Cut) { shot.CutOff++; continue; }
-                int col = (int)Math.Round((f.Box.Left - stash.Left) / cell), row = (int)Math.Round((f.Box.Top - stash.Top - phase) / cell);
-                if (Math.Abs(f.Box.Top - stash.Top - phase - row * cell) > Px(7) || col < 0 || col + f.W > Columns) continue;
-                StashItem it = Identify(f, phrases, full);
-                col = (int)Math.Round((f.Box.Left - stash.Left) / cell);
-                for (int r = 0; r < f.H; r++) for (int c = 0; c < f.W; c++) covered.Add((row + r) * Columns + col + c);
-                if (it == null)
+                for (int col = 0; col < Columns; col++)
                 {
-                    for (int r = 0; r < f.H; r++) for (int c = 0; c < f.W; c++) shot.Unread.Add((firstRow + row + r) * Columns + col + c);
-                    continue;
+                    Rectangle r = Square(stash, phase, row, col);
+                    if (covered.Contains(row * Columns + col) || !IsOccupied(r)) continue;
+                    Found f = ReadCorner(r, stash);
+                    if (f != null && Place(shot, f, phrases, full, stash, phase, firstRow, covered)) for (int s = 0; s < f.H * f.W; s++) shot.Unread.Remove((firstRow + row + s / f.W) * Columns + col - f.W + 1 + s % f.W);
                 }
-                it.Area = "stash";
-                it.X = col;
-                it.Y = firstRow + row;
-                shot.Items.Add(it);
             }
 
             // Squares that hold something without a readable name; the ones that hang over the top edge belong to cut-off items
             HashSet<int> full2 = new HashSet<int>();
             int from = phase > Px(20) ? -1 : 0;
-            for (int row = from; row < visible; row++)
+            for (int row = from; row < visible + (partly ? 1 : 0); row++)
             {
                 for (int col = 0; col < Columns; col++)
                 {
-                    int top = stash.Top + phase + (int)Math.Round(row * cell);
-                    Rectangle r = Rectangle.FromLTRB(stash.Left + (int)Math.Round(col * cell), Math.Max(stash.Top, top), stash.Left + (int)Math.Round((col + 1) * cell), top + (int)cell);
+                    Rectangle r = Square(stash, phase, row, col);
                     if (!covered.Contains(row * Columns + col) && IsOccupied(r)) full2.Add((row + 1) * Columns + col);
                 }
             }
             HashSet<int> hanging = new HashSet<int>();
             for (int col = 0; from < 0 && col < Columns; col++)
             {
-                for (int row = 0; row <= visible && full2.Contains(row * Columns + col); row++)
+                for (int row = 0; row <= visible + 1 && full2.Contains(row * Columns + col); row++)
                 {
                     hanging.Add(row * Columns + col);
                     int line = stash.Top + phase + (int)Math.Round(row * cell), x = stash.Left + (int)Math.Round(col * cell);
@@ -512,12 +523,53 @@ namespace TarkovOverlay
                 }
             }
             if (hanging.Count > 0) shot.CutOff++;
+            foreach (int s in hanging)
+            {
+                int row = s / Columns - 1, col = s % Columns, bottom = stash.Top + phase + (int)Math.Round((row + 1) * cell);
+                Rectangle r = Rectangle.FromLTRB(stash.Left + (int)Math.Round(col * cell), bottom - (int)cell, stash.Left + (int)Math.Round((col + 1) * cell), bottom);
+                if (bottom - stash.Top < Px(48) || !HLine(r.Bottom, r.Left + Px(8), r.Right - Px(8), Px(3)) || !VLine(r.Right, r.Bottom - Px(40), r.Bottom - Px(4), Px(3))) continue;
+                StashItem check = new StashItem { Text = "above" };
+                ReadCheck(check, new Found { Box = r });
+                shot.Checks[(firstRow + row) * Columns + col] = check;
+            }
             foreach (int s in full2)
             {
                 int row = s / Columns - 1 + firstRow;
                 if (row >= 0) shot.Unread.Add(row * Columns + s % Columns);
             }
             foreach (int s in hanging) shot.Hanging.Add((s / Columns - 1 + firstRow) * Columns + s % Columns);
+        }
+
+        private Rectangle Square(Rectangle stash, int phase, int row, int col)
+        {
+            double cell = Cell * _k;
+            int top = stash.Top + phase + (int)Math.Round(row * cell);
+            return Rectangle.FromLTRB(stash.Left + (int)Math.Round(col * cell), row < 0 ? Math.Max(stash.Top, top) : top, stash.Left + (int)Math.Round((col + 1) * cell), Math.Min(stash.Bottom, top + (int)cell));
+        }
+
+        private bool Place(StashShot shot, Found f, List<Phrase> phrases, Bitmap full, Rectangle stash, int phase, int firstRow, HashSet<int> covered)
+        {
+            double cell = Cell * _k;
+            int col = (int)Math.Round((f.Box.Left - stash.Left) / cell), row = (int)Math.Round((f.Box.Top - stash.Top - phase) / cell);
+            if (Math.Abs(f.Box.Top - stash.Top - phase - row * cell) > Px(7) || row < 0 || col < 0 || col + f.W > Columns) return false;
+            for (int r = 0; r < f.H; r++) for (int c = 0; c < f.W; c++) if (covered.Contains((row + r) * Columns + col + c)) return false;
+            StashItem it = Identify(f, phrases, full);
+            col = (int)Math.Round((f.Box.Left - stash.Left) / cell);
+            for (int r = 0; r < f.H; r++)
+            {
+                for (int c = 0; c < f.W; c++)
+                {
+                    if (it != null) covered.Add((row + r) * Columns + col + c);
+                    if (it == null) (f.Cut ? shot.Hanging : shot.Unread).Add((firstRow + row + r) * Columns + col + c);
+                }
+            }
+            if (f.Cut) shot.CutOff++;
+            if (it == null) return false;
+            it.Area = "stash";
+            it.X = col;
+            it.Y = firstRow + row;
+            shot.Items.Add(it);
+            return true;
         }
 
         // Empty squares are dark and even
@@ -600,6 +652,7 @@ namespace TarkovOverlay
                     if (atBottom && p.Box.Left < f.Box.Left + Px(10) && Regex.IsMatch(r, "[0-9g][xX][0-9S]{2}|^\\.?[0-9]{2,3} ?[A-Za-z]{2}")) calibre = true;
                     if (!atBottom || p.Box.Right < f.Box.Right - Px(12)) continue;
                     string d = Digits(r);
+                    if (Log != null) Log("number " + f.Name.Text + " '" + r + "' " + p.Box);
                     if (Regex.IsMatch(d, "[0-9]*/[0-9]+$")) uses = true;
                     else if (number == 0 && Regex.IsMatch(d, "^[0-9]{1,7}$")) int.TryParse(d, out number);
                 }
@@ -607,15 +660,39 @@ namespace TarkovOverlay
             bool gun = calibre;
 
             StashItem it = new StashItem { Text = f.Name.Text, W = f.W, H = f.H };
+            if (f.Name.Readings.Count == 0)
+            {
+                // Windows does not see two letters on their own as text, so the picture has to tell
+                FleaItemResult only = f.Cut ? null : LooksLike(f, _items.FindAll(delegate(FleaItemResult i) { return i.ShortName.Length <= 3 && !i.IsGun && ((i.Width == f.W && i.Height == f.H) || (i.Width == f.H && i.Height == f.W)); }));
+                if (only == null) return null;
+                it.Text = only.ShortName;
+                it.Ids = new List<string> { only.Id };
+                if (only.StackMax > 1)
+                {
+                    if (number == 0) number = ReadNumber(f.Box);
+                    if (number == 0) _stacksMissed++;
+                    it.Count = Math.Max(1, Math.Min(number, only.StackMax));
+                }
+                ReadCheck(it, f);
+                return it;
+            }
             bool exact, dogtag = false;
             List<FleaItemResult> named = Named(f.Name, out exact);
             List<FleaItemResult> options = named.FindAll(delegate(FleaItemResult i)
             {
+                if (f.Cut) return i.IsGun ? f.W > 1 || f.H > 2 : (i.Width == f.W && i.Height >= f.H) || (i.Height == f.W && i.Width >= f.H);
                 if (i.IsGun) return gun;
                 if (gun) return false;
                 return (i.Width == f.W && i.Height == f.H) || (i.Width == f.H && i.Height == f.W);
             });
-            if (options.Count == 0 && exact && !gun)
+            if (f.Cut && options.Exists(delegate(FleaItemResult i) { return i.IsGun; }))
+            {
+                // A pistol and its magazine can have the same name
+                List<FleaItemResult> like = options.FindAll(delegate(FleaItemResult i) { return !i.IsGun && Likeness(f, i) >= 0.75; });
+                if (like.Count > 0) options = like; else gun = true;
+                if (gun) options.RemoveAll(delegate(FleaItemResult i) { return !i.IsGun; });
+            }
+            if (options.Count == 0 && exact && !gun && !f.Cut)
             {
                 // Something in the picture looked like the item's edge: try the size the item should have
                 foreach (FleaItemResult i in named)
@@ -662,9 +739,18 @@ namespace TarkovOverlay
             if (dogtag) it.Text = "Dogtag";
 
             FleaItemResult first = options.Find(delegate(FleaItemResult i) { return i.Id == it.Ids[0]; });
+            if (f.Cut)
+            {
+                it.Cut = true;
+                it.Fir = "unsure";
+                if (first.StackMax > 1) _stacksMissed++;
+                it.H = first.Width == f.W && first.Height >= f.H ? first.Height : first.Height == f.W && !first.IsGun ? first.Width : f.H;
+                return it;
+            }
             if (first.StackMax > 1 && !uses)
             {
-                if (number == 0) number = ReadNumber(full, f.Box);
+                if (number == 0) number = ReadNumber(f.Box);
+                if (number == 0) _stacksMissed++;
                 it.Count = Math.Max(1, Math.Min(number, first.StackMax));
             }
             ReadCheck(it, f);
@@ -681,21 +767,91 @@ namespace TarkovOverlay
             return true;
         }
 
-        private int ReadNumber(Bitmap full, Rectangle box)
+        // Windows often sees nothing in a lone small number, so it gets several versions of it. It misses numbers, but does not mix them up.
+        private int ReadNumber(Rectangle box)
         {
-            Rectangle r = Rectangle.FromLTRB(Math.Max(box.Left + 2, box.Right - Px(80)), box.Bottom - Px(24), box.Right - 1, box.Bottom - 1);
-            using (Bitmap part = full.Clone(r, PixelFormat.Format32bppArgb))
+            int w = Math.Min(box.Width - 3, Px(76)), h = Px(20), n = 0;
+            string text = ReadStrip(new Rectangle(box.Right - w - 1, box.Bottom - h - 1, w, h), delegate(string t) { return Regex.IsMatch(Digits(t), "^[0-9]{1,7}$"); });
+            if (text != null) int.TryParse(Digits(text), out n);
+            return n;
+        }
+
+        // The text at the right end of a small part of the picture, in the first version of it that gives something usable
+        private string ReadStrip(Rectangle strip, Predicate<string> usable)
+        {
+            int w = strip.Width, h = strip.Height, pad = Px(14);
+            // Enlargement, light background or not, times it is repeated below itself
+            int[][] tries = new int[][] { new int[] { 2, 1, 1 }, new int[] { 3, 1, 1 }, new int[] { 4, 1, 4 }, new int[] { 2, 1, 4 }, new int[] { 2, 0, 1 }, new int[] { 4, 0, 4 }, new int[] { 3, 0, 1 } };
+            foreach (bool inverted in new bool[] { true, false })
             {
-                foreach (bool contrast in new bool[] { false, true })
+                using (Bitmap part = new Bitmap(w, h, PixelFormat.Format32bppRgb))
                 {
-                    foreach (OcrWordBox w in _scanner.RecognizeWords(part, contrast, 3))
+                    for (int y = 0; y < h; y++)
                     {
-                        int n;
-                        if (w.Bounds.Right > r.Width - Px(12) && Regex.IsMatch(Digits(w.Text), "^[0-9]{1,7}$") && int.TryParse(Digits(w.Text), out n)) return n;
+                        for (int x = 0; x < w; x++)
+                        {
+                            int l = _px.Max(strip.Left + x, strip.Top + y);
+                            if (inverted) l = 255 - l;
+                            part.SetPixel(x, y, Color.FromArgb(l, l, l));
+                        }
+                    }
+                    foreach (int[] t in tries)
+                    {
+                        if ((t[1] == 1) != inverted) continue;
+                        int s = t[0], step = (h + pad) * s;
+                        using (Bitmap sheet = new Bitmap((w + 2 * pad) * s, step * t[2] + pad * s, PixelFormat.Format32bppRgb))
+                        {
+                            using (Graphics g = Graphics.FromImage(sheet))
+                            {
+                                g.Clear(inverted ? Color.White : Color.FromArgb(40, 40, 40));
+                                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                                for (int i = 0; i < t[2]; i++) g.DrawImage(part, pad * s, pad * s + i * step, w * s, h * s);
+                            }
+                            string text = "";
+                            int line = -1;
+                            foreach (OcrWordBox word in _scanner.RecognizeWords(sheet, false, 1))
+                            {
+                                text = word.Line == line ? text + " " + word.Text : word.Text;
+                                line = word.Line;
+                                if (word.Bounds.Right > (w + pad - Px(12)) * s && usable(text)) return text;
+                            }
+                        }
                     }
                 }
             }
+            return null;
+        }
+
+        // How wide the name at the right end is
+        private int TextWidth(Rectangle strip)
+        {
+            for (int x = strip.Left; x < strip.Right; x++)
+            {
+                for (int y = strip.Top + Px(2); y < strip.Bottom - Px(3); y++) if (_px.Min(x, y) >= 130) return strip.Right - x;
+            }
             return 0;
+        }
+
+        // Short names such as "CF" are missed when the whole picture is read at once
+        private Found ReadCorner(Rectangle square, Rectangle panel)
+        {
+            if (!LineAt(square.Top, square.Right - Px(55), square.Right - Px(4), false, true) && !LineAt(square.Top + 1, square.Right - Px(55), square.Right - Px(4), false, true) && !LineAt(square.Top - 1, square.Right - Px(55), square.Right - Px(4), false, true)) return null;
+            Rectangle strip = new Rectangle(square.Left + Px(3), square.Top + Px(2), square.Width - Px(4), Px(18));
+            Predicate<string> known = delegate(string t)
+            {
+                bool exact;
+                Phrase one = new Phrase { Text = t };
+                one.Readings.Add(t);
+                return _byShortName.ContainsKey(Fold(t)) || (t.Length > 5 && Named(one, out exact).Count > 0);
+            };
+            string text = ReadStrip(strip, known);
+            int width = text == null ? TextWidth(strip) : 0;
+            if (Log != null) Log("corner " + square + " '" + text + "'");
+            bool tiny = width > Px(7) && width <= Px(32);
+            if (text == null && !tiny) return null;
+            Phrase p = new Phrase { Text = text ?? "", Box = Rectangle.FromLTRB(square.Right - Px(24), square.Top + Px(4), square.Right - Px(2), square.Top + Px(16)) };
+            if (text != null) p.Readings.Add(text);
+            return Measure(p, panel);
         }
 
         // ==================== PICTURES ====================
@@ -704,7 +860,16 @@ namespace TarkovOverlay
         private List<string> Rank(Found f, List<FleaItemResult> options, bool exact, bool dogtag)
         {
             List<string> ids = new List<string>();
-            if (options.Count == 1 && exact) { ids.Add(options[0].Id); return ids; }
+            if (options.Count == 1 && exact)
+            {
+                // "-mask" can be the end of a longer name
+                bool part = f.Name.Text.Length > 0 && !char.IsLetterOrDigit(f.Name.Text[0]) && f.Name.Text[0] != '.' && !options[0].IsGun;
+                double like = part ? Likeness(f, options[0]) : 0;
+                if (Log != null && part) Log("part " + f.Name.Text + " " + like.ToString("0.00") + " " + options[0].Name);
+                if (like > 0 && like < 0.6) return ids;
+                ids.Add(options[0].Id);
+                return ids;
+            }
             if (options.Count > 40) options = options.GetRange(0, 40);
             LoadPictures(options);
 
@@ -718,14 +883,29 @@ namespace TarkovOverlay
             double top = scored[0].Key;
             if (Log != null) Log("rank " + f.Name.Text + " " + string.Join(" | ", scored.ConvertAll(delegate(KeyValuePair<double, FleaItemResult> s) { return s.Key.ToString("0.00") + " " + s.Value.Name; })));
             if (dogtag && top < 0.9) return ids;
-            if (!exact && !options[0].IsGun && top < 0.75) return ids;
-            bool sure = top >= 0.75 && (scored.Count == 1 || top - scored[1].Key >= 0.08);
+            if (!exact && !options[0].IsGun && top < (scored.Count == 1 ? 0.6 : 0.75)) return ids;
+            bool sure = top >= 0.75 && (scored.Count == 1 || top - scored[1].Key >= (top >= 0.97 ? 0.05 : 0.08));
             foreach (KeyValuePair<double, FleaItemResult> s in scored)
             {
                 if (ids.Count > 0 && (sure || (top >= 0.75 && s.Key < top - 0.15) || (dogtag && s.Key < top - 0.03) || ids.Count == 5)) break;
                 ids.Add(s.Value.Id);
             }
             return ids;
+        }
+
+        private FleaItemResult LooksLike(Found f, List<FleaItemResult> options)
+        {
+            LoadPictures(options);
+            FleaItemResult first = null;
+            double best = 0, second = 0;
+            foreach (FleaItemResult i in options)
+            {
+                double l = Likeness(f, i);
+                if (l > best) { second = best; best = l; first = i; }
+                else if (l > second) second = l;
+            }
+            if (Log != null) Log("looks like " + (first == null ? "" : first.Name) + " " + best.ToString("0.00") + " then " + second.ToString("0.00") + " of " + options.Count);
+            return best >= 0.9 && best - second >= 0.05 ? first : null;
         }
 
         private const int Fine = 16; // Points per cell when comparing
@@ -735,9 +915,15 @@ namespace TarkovOverlay
             float[] theirs = Picture(item);
             if (theirs == null) return 0;
             int w = item.Width * Fine, h = item.Height * Fine;
-            bool turned = f.W == item.Height && f.H == item.Width && f.W != f.H;
+            bool turned = item.Width != item.Height && f.W == item.Height && (f.Cut ? f.W != item.Width : f.H == item.Width);
             Rectangle box = f.Box;
             if (turned) { int t = w; w = h; h = t; }
+            int seen = h;
+            if (f.Cut)
+            {
+                box.Height = (int)Math.Round(h / Fine * Cell * _k);
+                seen = Math.Min(h, h * f.Box.Height / box.Height);
+            }
 
             float[] ours = _px.Shrink(box, w, h);
             if (turned)
@@ -747,19 +933,19 @@ namespace TarkovOverlay
                 theirs = r;
             }
             double best = 0;
-            for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) best = Math.Max(best, Correlation(ours, theirs, w, h, dx, dy));
+            for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) best = Math.Max(best, Correlation(ours, theirs, w, seen == h ? h - 4 : seen - 1, dx, dy));
             return best;
         }
 
         // Leaves out the top and bottom, where the name and the numbers are
-        private static double Correlation(float[] a, float[] b, int w, int h, int dx, int dy)
+        private static double Correlation(float[] a, float[] b, int w, int bottom, int dx, int dy)
         {
             double ab = 0, aa = 0, bb = 0;
             for (int c = 0; c < 3; c++)
             {
                 double sa = 0, sb = 0, sab = 0, saa = 0, sbb = 0;
                 int n = 0;
-                for (int y = 4; y < h - 4; y++)
+                for (int y = 4; y < bottom; y++)
                 {
                     for (int x = 1; x < w - 1; x++)
                     {
@@ -859,18 +1045,21 @@ namespace TarkovOverlay
             DrawCheck();
             int s = _checkSize, bestX = 0, bestY = 0;
             double best = 0, shield = 0;
-            int left = f.Box.Right - Px(28), top = Math.Max(f.Box.Top + Px(18), f.Box.Bottom - Px(44));
-            for (int y = top; y + s <= f.Box.Bottom + 1; y++)
+            // It is in the corner, or above the number that is there
+            int slack = Px(4), cx = f.Box.Right - Px(12) - s / 2;
+            for (int y = f.Box.Bottom - Px(29) - s / 2 - slack; y <= f.Box.Bottom - Px(12) - s / 2 + slack; y++)
             {
-                for (int x = left; x + s <= f.Box.Right + 1; x++)
+                if (y > f.Box.Bottom - Px(29) - s / 2 + slack && y < f.Box.Bottom - Px(12) - s / 2 - slack) continue;
+                for (int x = cx - slack; x <= cx + slack; x++)
                 {
                     double c = CheckAt(_check, x, y);
                     shield = Math.Max(shield, CheckAt(_shield, x, y));
                     if (c > best) { best = c; bestX = x; bestY = y; }
                 }
             }
-            if (Log != null) Log("check " + it.Text + " " + best.ToString("0.00") + " shield " + shield.ToString("0.00"));
-            it.Fir = best < shield ? "no" : best >= 0.54 ? "yes" : best >= 0.49 ? "unsure" : "no"; // The shield means insured
+            if (Log != null) Log("check " + it.Text + " " + f.Box + " at " + (f.Box.Right - bestX - s / 2) + "," + (f.Box.Bottom - bestY - s / 2) + " " + best.ToString("0.00") + " shield " + shield.ToString("0.00"));
+            bool inPlace = Math.Abs(f.Box.Right - bestX - s / 2 - Px(12)) <= Math.Max(1, Px(1)); // A look-alike in the item's picture rarely is
+            it.Fir = best < shield ? "no" : best >= (inPlace ? 0.5 : 0.54) ? "yes" : inPlace && best >= 0.49 ? "unsure" : "no"; // The shield means insured
             if (it.Fir != "yes") return;
             double r = 0, g = 0, b = 0;
             for (int y = 0; y < s; y++)

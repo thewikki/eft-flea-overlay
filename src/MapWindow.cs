@@ -178,6 +178,9 @@ namespace TarkovOverlay
         private Border _bottomDockBorder;
         private DropShadowEffect _bottomDockShadow;
         private Grid _compactDockGrid;
+        private DockPanel _sheetTopBar;
+        private StackPanel _sheetFilters;
+        private Button _sheetArrow;
 
         // Compact Dock Left Half (Extract)
         private Ellipse _compactExtractDot;
@@ -186,10 +189,6 @@ namespace TarkovOverlay
         private TextBlock _compactExtractSub;
 
         // Compact Dock Right Half (Task / Quest)
-        private TextBlock _compactTaskIcon;
-        private TextBlock _compactTaskTitle;
-        private TextBlock _compactTaskDist;
-        private TextBlock _compactTaskSub;
 
         // Expanded Sheet Controls
         private Grid _expandedSheetGrid;
@@ -1605,8 +1604,9 @@ namespace TarkovOverlay
 
             Grid dockRoot = new Grid();
             dockRoot.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 0: Grabber Pill
-            dockRoot.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 1: Compact Rest State
-            dockRoot.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 2: Expanded Drawer Sheet
+            dockRoot.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 1: What you picked, while the drawer is closed
+            dockRoot.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 2: Tabs
+            dockRoot.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 3: Expanded Drawer Sheet
 
             // Row 0: Centered Grabber Pill (34x3px, #44FFFFFF)
             Border grabberHitArea = new Border
@@ -1615,7 +1615,7 @@ namespace TarkovOverlay
                 Padding = new Thickness(36, 0, 36, 6),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Cursor = Cursors.Hand,
-                ToolTip = "Click to expand or collapse Extracts & Tasks drawer"
+                ToolTip = "Open or close the list"
             };
             grabberHitArea.Child = new Border
             {
@@ -1632,202 +1632,54 @@ namespace TarkovOverlay
             Grid.SetRow(grabberHitArea, 0);
             dockRoot.Children.Add(grabberHitArea);
 
-            // Row 1: Compact Rest State (~68px total dock height)
-            _compactDockGrid = new Grid();
-            _compactDockGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            _compactDockGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            _compactDockGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            // Row 1: the picked extract, key or task, with a button to clear it
+            _compactDockGrid = new Grid { Margin = new Thickness(0, 0, 0, 7), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Open the list", Visibility = Visibility.Collapsed };
+            foreach (GridLength width in new GridLength[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto }) _compactDockGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+            _compactDockGrid.MouseLeftButtonUp += delegate { OpenBottomTab(_selectedKey != null ? "keys" : _selectedTask != null ? "tasks" : "extracts"); };
 
-            // Left Half: Selected or Nearest Extract
-            Border extractHalf = new Border
+            _compactExtractDot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 8, 0) };
+            _compactExtractTitle = new TextBlock { FontSize = 12.5, MaxWidth = 260, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            _compactExtractSub = new TextBlock { FontSize = 10, Foreground = TextSecondaryBrush, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 1, 0, 0) };
+            _compactExtractDist = new TextBlock { FontSize = 12.5, FontWeight = FontWeights.Bold, Foreground = AppleYellowBrush, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+            Button clearPick = CreateInlineTextButton("×", 13, FontWeights.Bold);
+            clearPick.Foreground = TextSecondaryBrush;
+            clearPick.Margin = new Thickness(8, 0, 0, 0);
+            clearPick.ToolTip = "Clear this route";
+            clearPick.Click += delegate(object sender, RoutedEventArgs e)
             {
-                Background = Brushes.Transparent,
-                CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(4, 2, 6, 2),
-                Cursor = Cursors.Hand,
-                ToolTip = "Click to open Extracts list (right-click to clear route)"
-            };
-            extractHalf.MouseEnter += delegate { extractHalf.Background = BgRowHoverBrush; };
-            extractHalf.MouseLeave += delegate { extractHalf.Background = Brushes.Transparent; };
-            extractHalf.MouseLeftButtonUp += delegate
-            {
-                _activeBottomTab = _selectedKey != null ? "keys" : "extracts";
-                SetSheetExpanded(true);
+                e.Handled = true;
+                _selectedKey = null;
+                _selectedExtract = null;
+                _selectedTask = null;
                 RefreshMapAndLists();
             };
-            extractHalf.MouseRightButtonUp += delegate
+            UIElement[] pick = new UIElement[] { _compactExtractDot, _compactExtractTitle, _compactExtractSub, _compactExtractDist, clearPick };
+            for (int i = 0; i < pick.Length; i++)
             {
-                if (_selectedExtract != null || _selectedKey != null)
-                {
-                    _selectedKey = null;
-                    _selectedExtract = null;
-                    RefreshMapAndLists();
-                }
-            };
-
-            StackPanel exHalfStack = new StackPanel();
-            DockPanel exTopRow = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
-
-            _compactExtractDist = new TextBlock
-            {
-                Text = "--",
-                FontSize = 13.5,
-                FontWeight = FontWeights.Bold,
-                Foreground = AppleGreenBrush,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(8, 0, 0, 0)
-            };
-            DockPanel.SetDock(_compactExtractDist, Dock.Right);
-            exTopRow.Children.Add(_compactExtractDist);
-
-            DockPanel exTitleDock = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
-            _compactExtractDot = new Ellipse
-            {
-                Width = 8,
-                Height = 8,
-                Fill = AppleGreenBrush,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 1, 8, 0)
-            };
-            DockPanel.SetDock(_compactExtractDot, Dock.Left);
-            exTitleDock.Children.Add(_compactExtractDot);
-
-            _compactExtractTitle = new TextBlock
-            {
-                Text = "Extracts",
-                FontSize = 12.5,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = TextPrimaryBrush,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            exTitleDock.Children.Add(_compactExtractTitle);
-            exTopRow.Children.Add(exTitleDock);
-            exHalfStack.Children.Add(exTopRow);
-
-            _compactExtractSub = new TextBlock
-            {
-                Text = "Click for all extracts",
-                FontSize = 9.5,
-                Foreground = TextSecondaryBrush,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Margin = new Thickness(16, 0, 0, 0)
-            };
-            exHalfStack.Children.Add(_compactExtractSub);
-            extractHalf.Child = exHalfStack;
-            Grid.SetColumn(extractHalf, 0);
-            _compactDockGrid.Children.Add(extractHalf);
-
-            // Center 1px #24FFFFFF Vertical Hairline
-            Rectangle dockVerticalDivider = new Rectangle
-            {
-                Width = 1,
-                Fill = DividerHairlineBrush,
-                Margin = new Thickness(12, 2, 12, 2),
-                VerticalAlignment = VerticalAlignment.Stretch
-            };
-            Grid.SetColumn(dockVerticalDivider, 1);
-            _compactDockGrid.Children.Add(dockVerticalDivider);
-
-            // Right Half: Selected, Pinned, or Nearest Quest
-            Border taskHalf = new Border
-            {
-                Background = Brushes.Transparent,
-                CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(6, 2, 4, 2),
-                Cursor = Cursors.Hand,
-                ToolTip = "Click to open Tasks & Quests list (right-click to clear route)"
-            };
-            taskHalf.MouseEnter += delegate { taskHalf.Background = BgRowHoverBrush; };
-            taskHalf.MouseLeave += delegate { taskHalf.Background = Brushes.Transparent; };
-            taskHalf.MouseLeftButtonUp += delegate
-            {
-                _activeBottomTab = "tasks";
-                SetSheetExpanded(true);
-                RefreshMapAndLists();
-            };
-            taskHalf.MouseRightButtonUp += delegate
-            {
-                if (_selectedTask != null)
-                {
-                    _selectedTask = null;
-                    RefreshMapAndLists();
-                }
-            };
-
-            StackPanel taskHalfStack = new StackPanel();
-            DockPanel taskTopRow = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
-
-            _compactTaskDist = new TextBlock
-            {
-                Text = "--",
-                FontSize = 13.5,
-                FontWeight = FontWeights.Bold,
-                Foreground = AppleYellowBrush,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(8, 0, 0, 0)
-            };
-            DockPanel.SetDock(_compactTaskDist, Dock.Right);
-            taskTopRow.Children.Add(_compactTaskDist);
-
-            DockPanel taskTitleDock = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
-            _compactTaskIcon = new TextBlock
-            {
-                Text = "★",
-                FontSize = 12,
-                FontWeight = FontWeights.Bold,
-                Foreground = AppleYellowBrush,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 6, 0)
-            };
-            DockPanel.SetDock(_compactTaskIcon, Dock.Left);
-            taskTitleDock.Children.Add(_compactTaskIcon);
-
-            _compactTaskTitle = new TextBlock
-            {
-                Text = "Tasks & Quests",
-                FontSize = 12.5,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = TextPrimaryBrush,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            taskTitleDock.Children.Add(_compactTaskTitle);
-            taskTopRow.Children.Add(taskTitleDock);
-            taskHalfStack.Children.Add(taskTopRow);
-
-            _compactTaskSub = new TextBlock
-            {
-                Text = "Click for all tasks",
-                FontSize = 9.5,
-                Foreground = AppleYellowSoftBrush,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Margin = new Thickness(18, 0, 0, 0)
-            };
-            taskHalfStack.Children.Add(_compactTaskSub);
-            taskHalf.Child = taskHalfStack;
-            Grid.SetColumn(taskHalf, 2);
-            _compactDockGrid.Children.Add(taskHalf);
-
+                Grid.SetColumn(pick[i], i);
+                _compactDockGrid.Children.Add(pick[i]);
+            }
             Grid.SetRow(_compactDockGrid, 1);
             dockRoot.Children.Add(_compactDockGrid);
 
-            // Row 2: Expanded Sheet State (MaxHeight=380 inside the same #F8000000 CornerRadius=22 dock)
+            // Row 3: Expanded Sheet State (MaxHeight=350 inside the same #F8000000 CornerRadius=22 dock)
             _expandedSheetGrid = new Grid
             {
-                MaxHeight = 380,
+                MaxHeight = 350,
                 Visibility = Visibility.Collapsed
             };
-            _expandedSheetGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 0: Tabs + Filters + Collapse
-            _expandedSheetGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 1: Hairline
-            _expandedSheetGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 2: Frameless Search (Tasks tab)
-            _expandedSheetGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 3: Scrollable rows
+            _expandedSheetGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 0: Hairline
+            _expandedSheetGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 1: Frameless Search
+            _expandedSheetGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 2: Scrollable rows
 
-            // 2.0 Top Bar: Typographic Tabs (left) | Inline Filters + Collapse Chevron (right)
-            DockPanel sheetTopBar = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
+            // Row 2: Typographic Tabs (left) | Inline Filters + Arrow (right), always in view
+            _sheetTopBar = new DockPanel();
 
             StackPanel sheetRight = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            DockPanel.SetDock(sheetRight, Dock.Right);
+            _sheetFilters = sheetRight;
+            _sheetFilters.Visibility = Visibility.Collapsed;
+            StackPanel arrowSide = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(arrowSide, Dock.Right);
 
             // Extract inline text filters: This raid (once read) · PMC · Scav · All
             _extractFilterPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -1904,14 +1756,15 @@ namespace TarkovOverlay
 
             sheetRight.Children.Add(CreateVerticalHairline(8));
 
-            Button collapseBtn = CreateInlineTextButton("⌄", 15, FontWeights.Bold);
-            collapseBtn.Foreground = TextSecondaryBrush;
-            collapseBtn.Padding = new Thickness(4, 0, 2, 2);
-            collapseBtn.ToolTip = "Collapse drawer";
-            collapseBtn.Click += delegate { SetSheetExpanded(false); };
-            sheetRight.Children.Add(collapseBtn);
+            arrowSide.Children.Add(sheetRight);
+            _sheetArrow = CreateInlineTextButton("⌃", 15, FontWeights.Bold);
+            _sheetArrow.Foreground = TextSecondaryBrush;
+            _sheetArrow.Padding = new Thickness(6, 0, 4, 2);
+            _sheetArrow.ToolTip = "Open the list";
+            _sheetArrow.Click += delegate { SetSheetExpanded(!_isSheetExpanded); };
+            arrowSide.Children.Add(_sheetArrow);
 
-            sheetTopBar.Children.Add(sheetRight);
+            _sheetTopBar.Children.Add(arrowSide);
 
             // Typographic Tabs on Left (with 2px active underline)
             StackPanel leftTabs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -1919,8 +1772,7 @@ namespace TarkovOverlay
             _tabExtractsBtn = CreateTabButton("Extracts (0)", out _tabExtractsText, out _tabExtractsUnderline);
             _tabExtractsBtn.Click += delegate
             {
-                _activeBottomTab = "extracts";
-                RefreshMapAndLists();
+                OpenBottomTab("extracts");
             };
             leftTabs.Children.Add(_tabExtractsBtn);
 
@@ -1928,8 +1780,7 @@ namespace TarkovOverlay
             _tabTasksBtn.Margin = new Thickness(16, 0, 0, 0);
             _tabTasksBtn.Click += delegate
             {
-                _activeBottomTab = "tasks";
-                RefreshMapAndLists();
+                OpenBottomTab("tasks");
             };
             leftTabs.Children.Add(_tabTasksBtn);
 
@@ -1937,8 +1788,7 @@ namespace TarkovOverlay
             _tabKeysBtn.Margin = new Thickness(16, 0, 0, 0);
             _tabKeysBtn.Click += delegate
             {
-                _activeBottomTab = "keys";
-                RefreshMapAndLists();
+                OpenBottomTab("keys");
             };
             leftTabs.Children.Add(_tabKeysBtn);
 
@@ -1946,16 +1796,15 @@ namespace TarkovOverlay
             _tabLootBtn.Margin = new Thickness(16, 0, 0, 0);
             _tabLootBtn.Click += delegate
             {
-                _activeBottomTab = "loot";
-                RefreshMapAndLists();
+                OpenBottomTab("loot");
             };
             leftTabs.Children.Add(_tabLootBtn);
             leftTabs.Children.Add(BuildItemsTab());
             leftTabs.Children.Add(BuildStashTab());
 
-            sheetTopBar.Children.Add(leftTabs);
-            Grid.SetRow(sheetTopBar, 0);
-            _expandedSheetGrid.Children.Add(sheetTopBar);
+            _sheetTopBar.Children.Add(leftTabs);
+            Grid.SetRow(_sheetTopBar, 2);
+            dockRoot.Children.Add(_sheetTopBar);
 
             // 2.1 Hairline Divider
             Rectangle sheetDivider = new Rectangle
@@ -1964,7 +1813,7 @@ namespace TarkovOverlay
                 Fill = DividerHairlineBrush,
                 Margin = new Thickness(0, 0, 0, 6)
             };
-            Grid.SetRow(sheetDivider, 1);
+            Grid.SetRow(sheetDivider, 0);
             _expandedSheetGrid.Children.Add(sheetDivider);
 
             // 2.2 Frameless Search Input (Tasks tab only)
@@ -2029,7 +1878,7 @@ namespace TarkovOverlay
             searchBg.Child = searchInner;
             _taskSearchContainer.Children.Add(searchBg);
 
-            Grid.SetRow(_taskSearchContainer, 2);
+            Grid.SetRow(_taskSearchContainer, 1);
             _expandedSheetGrid.Children.Add(_taskSearchContainer);
 
             // 2.3 Scrollable Flat Hairline-Separated Rows
@@ -2042,10 +1891,10 @@ namespace TarkovOverlay
             };
             _bottomListPanel = new StackPanel();
             scroller.Content = _bottomListPanel;
-            Grid.SetRow(scroller, 3);
+            Grid.SetRow(scroller, 2);
             _expandedSheetGrid.Children.Add(scroller);
 
-            Grid.SetRow(_expandedSheetGrid, 2);
+            Grid.SetRow(_expandedSheetGrid, 3);
             dockRoot.Children.Add(_expandedSheetGrid);
 
             _bottomDockBorder.Child = dockRoot;
@@ -2057,20 +1906,22 @@ namespace TarkovOverlay
             if (_isSheetExpanded == expanded) return;
             _isSheetExpanded = expanded;
 
-            if (_isSheetExpanded)
-            {
-                CloseMapPopover();
-                _compactDockGrid.Visibility = Visibility.Collapsed;
-                _expandedSheetGrid.Visibility = Visibility.Visible;
-                AnimateFadeIn(_expandedSheetGrid);
-                RebuildBottomList();
-            }
-            else
-            {
-                _expandedSheetGrid.Visibility = Visibility.Collapsed;
-                _compactDockGrid.Visibility = Visibility.Visible;
-                AnimateFadeIn(_compactDockGrid);
-            }
+            _expandedSheetGrid.Visibility = _sheetFilters.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+            _sheetTopBar.Margin = new Thickness(0, 0, 0, expanded ? 7 : 0);
+            _sheetArrow.Content = expanded ? "⌄" : "⌃";
+            _sheetArrow.ToolTip = expanded ? "Close the list" : "Open the list";
+            UpdateCompactDockSummary();
+            if (!expanded) return;
+            CloseMapPopover();
+            AnimateFadeIn(_expandedSheetGrid);
+            RebuildBottomList();
+        }
+
+        private void OpenBottomTab(string tab)
+        {
+            _activeBottomTab = tab;
+            SetSheetExpanded(true);
+            RefreshMapAndLists();
         }
 
         private void ToggleMapPopover()
@@ -2524,160 +2375,50 @@ namespace TarkovOverlay
             }
         }
 
+        // The line above the tabs: where you are going, while the drawer is closed
         private void UpdateCompactDockSummary()
         {
-            if (_activeMap == null || _compactExtractTitle == null) return;
+            if (_compactDockGrid == null) return;
+            bool picked = _activeMap != null && (_selectedKey != null || _selectedExtract != null || _selectedTask != null);
+            _compactDockGrid.Visibility = picked && !_isSheetExpanded ? Visibility.Visible : Visibility.Collapsed;
+            if (!picked) return;
 
             bool hasPos = HasLivePositionOnActiveMap();
-            double myBearing = hasPos ? _activeMap.WorldYawToCompassBearing(_lastLocation.WorldYawDeg) : 0;
-
-            // --- Left Half: Selected or Nearest Extract ---
-            List<MapExtractPoint> extracts = GetFilteredExtracts();
-            MapExtractPoint displayEx = _selectedExtract;
-            if (displayEx == null) displayEx = ClosestExtract(extracts);
-
             if (_selectedKey != null)
             {
                 _compactExtractDot.Fill = KeyNeeded(_selectedKey) ? ApplePurpleBrush : AppleYellowBrush;
                 _compactExtractTitle.Text = _selectedKey.Name;
                 _compactExtractDist.Text = hasPos ? LockDirectionText(ClosestLock(_selectedKey)) : "";
-                _compactExtractDist.Foreground = AppleYellowBrush;
                 _compactExtractSub.Text = KeyNeeded(_selectedKey) ? _selectedKey.QuestText(QuestNeeded) : (_selectedKey.IsQuestKey ? "Quests finished · " : "Not a quest key · ") + _selectedKey.Description;
+                return;
             }
-            else if (displayEx != null)
+
+            double x, z;
+            string about;
+            if (_selectedTask != null)
             {
-                bool isRouted = (_selectedExtract == displayEx);
-                SolidColorBrush factionBrush = ExtractBrush(displayEx);
-
-                _compactExtractDot.Fill = factionBrush;
-                _compactExtractTitle.Text = displayEx.Name;
-
-                if (hasPos)
-                {
-                    double dist = Dist2D(_lastLocation.X, _lastLocation.Z, displayEx.X, displayEx.Z);
-                    double brg = BearingBetween(_activeMap, _lastLocation.X, _lastLocation.Z, displayEx.X, displayEx.Z);
-                    string turn = RelativeTurnText(myBearing, brg);
-
-                    _compactExtractDist.Text = string.Format("{0:0}m {1}", dist, BearingToCardinal(brg));
-                    _compactExtractDist.Foreground = isRouted ? AppleYellowBrush : factionBrush;
-
-                    string prefix = (isRouted ? "ROUTED · " : "") + (IsHostile(displayEx) ? "HOSTILE · " : "") + (displayEx.Note.Length > 0 ? displayEx.Note + " · " : "");
-                    _compactExtractSub.Text = string.Format("{0}{1} · {2} · Click for all {3}",
-                        prefix, displayEx.Faction.ToUpperInvariant(), turn, _activeMap.Extracts.Count);
-                }
-                else
-                {
-                    _compactExtractDist.Text = string.Format("{0}", _activeMap.Extracts.Count);
-                    _compactExtractDist.Foreground = isRouted ? AppleYellowBrush : factionBrush;
-
-                    string prefix = (isRouted ? "ROUTED · " : "") + (IsHostile(displayEx) ? "HOSTILE · " : "") + (displayEx.Note.Length > 0 ? displayEx.Note + " · " : "");
-                    _compactExtractSub.Text = string.Format("{0}{1} · Click for all {2}",
-                        prefix, displayEx.Faction.ToUpperInvariant(), _activeMap.Extracts.Count);
-                }
+                x = _selectedTask.X;
+                z = _selectedTask.Z;
+                _compactExtractDot.Fill = _selectedTask.Kind == "quest_item" ? AppleYellowBrush : ApplePurpleBrush;
+                _compactExtractTitle.Text = _selectedTask.TaskName;
+                about = !string.IsNullOrEmpty(_selectedTask.QuestItemName) ? _selectedTask.QuestItemName : _selectedTask.Kind == "plant_mark" ? "Plant / Mark" : _selectedTask.Kind == "quest_item" ? "Quest item" : _selectedTask.Kind == "extract" ? "Extract" : "Locate";
             }
             else
             {
-                _compactExtractDot.Fill = TextMutedBrush;
-                _compactExtractTitle.Text = "No matching extracts";
-                _compactExtractDist.Text = "0";
-                _compactExtractDist.Foreground = TextMutedBrush;
-                _compactExtractSub.Text = "Click to adjust extract filter";
+                x = _selectedExtract.X;
+                z = _selectedExtract.Z;
+                _compactExtractDot.Fill = ExtractBrush(_selectedExtract);
+                _compactExtractTitle.Text = _selectedExtract.Name;
+                about = (IsHostile(_selectedExtract) ? "HOSTILE · " : "") + (_selectedExtract.Note.Length > 0 ? _selectedExtract.Note + " · " : "") + _selectedExtract.Faction.ToUpperInvariant();
             }
-
-            // --- Right Half: Selected, Pinned, or Nearest Quest ---
-            MapTaskSpot displayTask = _selectedTask;
-            if (displayTask == null && _activeMap.Tasks.Count > 0)
+            _compactExtractDist.Text = "";
+            if (hasPos)
             {
-                displayTask = PickFeaturedTask(hasPos);
+                double brg = BearingBetween(_activeMap, _lastLocation.X, _lastLocation.Z, x, z);
+                _compactExtractDist.Text = string.Format("{0:0}m {1}", Dist2D(_lastLocation.X, _lastLocation.Z, x, z), BearingToCardinal(brg));
+                about += " · " + RelativeTurnText(_activeMap.WorldYawToCompassBearing(_lastLocation.WorldYawDeg), brg);
             }
-
-            if (displayTask != null)
-            {
-                bool isRouted = (_selectedTask == displayTask);
-                bool isPinned = _pinnedTasks.Contains(displayTask.UniqueKey);
-                bool isQuestItem = (displayTask.Kind == "quest_item");
-
-                _compactTaskIcon.Text = (isQuestItem || isPinned) ? "★" : "◆";
-                _compactTaskIcon.Foreground = (isQuestItem || isPinned || isRouted) ? AppleYellowBrush : ApplePurpleBrush;
-                _compactTaskTitle.Text = displayTask.TaskName;
-
-                string kindOrItem = !string.IsNullOrEmpty(displayTask.QuestItemName)
-                    ? displayTask.QuestItemName
-                    : (isQuestItem ? "Quest Item" : (displayTask.Kind == "plant_mark" ? "Plant / Mark" : "Locate"));
-
-                if (hasPos)
-                {
-                    double dist = Dist2D(_lastLocation.X, _lastLocation.Z, displayTask.X, displayTask.Z);
-                    double brg = BearingBetween(_activeMap, _lastLocation.X, _lastLocation.Z, displayTask.X, displayTask.Z);
-                    string turn = RelativeTurnText(myBearing, brg);
-
-                    _compactTaskDist.Text = string.Format("{0:0}m {1}", dist, BearingToCardinal(brg));
-                    _compactTaskDist.Foreground = (isQuestItem || isPinned || isRouted) ? AppleYellowBrush : ApplePurpleBrush;
-                    _compactTaskSub.Text = string.Format("{0} · {1} · {2} tasks", kindOrItem, turn, CountTasks(false));
-                }
-                else
-                {
-                    _compactTaskDist.Text = string.Format("{0}", CountTasks(false));
-                    _compactTaskDist.Foreground = (isQuestItem || isPinned || isRouted) ? AppleYellowBrush : ApplePurpleBrush;
-                    _compactTaskSub.Text = string.Format("{0} · Click for all {1}", kindOrItem, CountTasks(false));
-                }
-            }
-            else
-            {
-                _compactTaskIcon.Text = "★";
-                _compactTaskIcon.Foreground = TextMutedBrush;
-                _compactTaskTitle.Text = "No tasks on map";
-                _compactTaskDist.Text = "0";
-                _compactTaskDist.Foreground = TextMutedBrush;
-                _compactTaskSub.Text = "Click to browse tasks";
-            }
-        }
-
-        private MapTaskSpot PickFeaturedTask(bool hasPos)
-        {
-            MapTaskSpot bestPinned = null;
-            double bestPinnedDist = double.MaxValue;
-            MapTaskSpot bestActive = null;
-            double bestActiveDist = double.MaxValue;
-            MapTaskSpot bestQuestItem = null;
-            double bestQuestDist = double.MaxValue;
-            MapTaskSpot bestAny = null;
-            double bestAnyDist = double.MaxValue;
-
-            foreach (MapTaskSpot ts in _activeMap.Tasks)
-            {
-                string status = Quests.StatusOf(ts.QuestId);
-                if (status == "done") continue;
-                double d = hasPos ? Dist2D(_lastLocation.X, _lastLocation.Z, ts.X, ts.Z) : 0.0;
-                bool isPinned = _pinnedTasks.Contains(ts.UniqueKey);
-
-                if (isPinned && (bestPinned == null || (hasPos && d < bestPinnedDist)))
-                {
-                    bestPinned = ts;
-                    bestPinnedDist = d;
-                }
-                if (status == "active" && (bestActive == null || (hasPos && d < bestActiveDist)))
-                {
-                    bestActive = ts;
-                    bestActiveDist = d;
-                }
-                if (ts.Kind == "quest_item" && (bestQuestItem == null || (hasPos && d < bestQuestDist)))
-                {
-                    bestQuestItem = ts;
-                    bestQuestDist = d;
-                }
-                if (bestAny == null || (hasPos && d < bestAnyDist))
-                {
-                    bestAny = ts;
-                    bestAnyDist = d;
-                }
-            }
-
-            if (bestPinned != null) return bestPinned;
-            if (bestActive != null) return bestActive;
-            if (hasPos && bestAny != null) return bestAny;
-            if (bestQuestItem != null) return bestQuestItem;
-            return bestAny;
+            _compactExtractSub.Text = about;
         }
 
         // ==================== MAP CANVAS RENDERING ====================
@@ -2694,15 +2435,19 @@ namespace TarkovOverlay
 
         private List<MapTaskSpot> GetVisibleTasksForMap()
         {
+            return _activeMap == null ? new List<MapTaskSpot>() : FilterTasks(_activeMap.Tasks).FindAll(delegate(MapTaskSpot t) { return !t.NoPlace; });
+        }
+
+        private List<MapTaskSpot> FilterTasks(List<MapTaskSpot> tasks)
+        {
             List<MapTaskSpot> list = new List<MapTaskSpot>();
-            if (_activeMap == null) return list;
 
             string q = _taskSearchQuery;
             bool hasQuery = !string.IsNullOrEmpty(q);
             bool filterPinned = (_activeBottomTab == "tasks" && _taskFilter == "pinned");
             bool filterQuestItems = (_activeBottomTab == "tasks" && _taskFilter == "quest_item");
 
-            foreach (MapTaskSpot ts in _activeMap.Tasks)
+            foreach (MapTaskSpot ts in tasks)
             {
                 bool isPinned = _pinnedTasks.Contains(ts.UniqueKey);
                 if (filterPinned && !isPinned) continue;
@@ -4135,7 +3880,7 @@ namespace TarkovOverlay
         {
             bool hasPos = HasLivePositionOnActiveMap();
             double myBearing = hasPos ? _activeMap.WorldYawToCompassBearing(_lastLocation.WorldYawDeg) : 0;
-            List<MapTaskSpot> items = GetVisibleTasksForMap();
+            List<MapTaskSpot> items = FilterTasks(_activeMap.Tasks);
             _bottomListPanel.Children.Add(CreateQuestHeader());
 
             // Sort: Pinned first, then Distance from YOU (or Quest Items / Alphabetical)
@@ -4146,7 +3891,8 @@ namespace TarkovOverlay
                 if (pa != pb) return pb.CompareTo(pa);
                 bool aa = Quests.StatusOf(a.QuestId) == "active", ab = Quests.StatusOf(b.QuestId) == "active";
                 if (aa != ab) return ab.CompareTo(aa);
-                if (hasPos)
+                if (a.NoPlace != b.NoPlace) return a.NoPlace.CompareTo(b.NoPlace);
+                if (hasPos && !a.NoPlace)
                 {
                     double da = Dist2D(_lastLocation.X, _lastLocation.Z, a.X, a.Z);
                     double db = Dist2D(_lastLocation.X, _lastLocation.Z, b.X, b.Z);
@@ -4157,6 +3903,12 @@ namespace TarkovOverlay
                 if (qa != qb) return qb.CompareTo(qa);
                 return string.Compare(a.TaskName, b.TaskName, StringComparison.OrdinalIgnoreCase);
             });
+
+            // Quests for any map only while you have them, or when you search for one
+            List<MapTaskSpot> anywhere = FilterTasks(_activeMap.AnyMapTasks).FindAll(delegate(MapTaskSpot t) { return _taskSearchQuery.Length > 0 || Quests.StatusOf(t.QuestId) == "active"; });
+            anywhere.Sort(delegate(MapTaskSpot a, MapTaskSpot b) { return string.Compare(a.TaskName, b.TaskName, StringComparison.OrdinalIgnoreCase); });
+            int here = items.Count;
+            items.AddRange(anywhere);
 
             if (items.Count == 0)
             {
@@ -4172,6 +3924,7 @@ namespace TarkovOverlay
 
             for (int i = 0; i < items.Count; i++)
             {
+                if (i == here) AddItemHeading("ON ANY MAP");
                 MapTaskSpot ts = items[i];
                 MapTaskSpot captured = ts;
                 bool isSel = (_selectedTask == ts);
@@ -4189,13 +3942,15 @@ namespace TarkovOverlay
                     BorderBrush = isLast ? Brushes.Transparent : RowHairlineBrush,
                     BorderThickness = new Thickness(0, 0, 0, isLast ? 0 : 1),
                     Padding = new Thickness(0, 6.5, 8, 6.5),
-                    Cursor = Cursors.Hand
+                    Cursor = ts.NoPlace ? Cursors.Arrow : Cursors.Hand,
+                    ToolTip = ts.NoPlace ? ts.ObjectiveText : null
                 };
                 SolidColorBrush capturedRestBg = restBg;
                 row.MouseEnter += delegate { if (!isSel) row.Background = BgRowHoverBrush; };
                 row.MouseLeave += delegate { row.Background = capturedRestBg; };
                 row.MouseLeftButtonUp += delegate
                 {
+                    if (captured.NoPlace) return;
                     _selectedKey = null;
                     _selectedExtract = null;
                     _selectedTask = captured;
@@ -4220,7 +3975,7 @@ namespace TarkovOverlay
                 DockPanel dock = new DockPanel();
 
                 // Right side: distance & turn direction from YOU
-                if (hasPos)
+                if (hasPos && !ts.NoPlace)
                 {
                     double dist = Dist2D(_lastLocation.X, _lastLocation.Z, ts.X, ts.Z);
                     double brg = BearingBetween(_activeMap, _lastLocation.X, _lastLocation.Z, ts.X, ts.Z);
@@ -4278,7 +4033,7 @@ namespace TarkovOverlay
                 }
                 else
                 {
-                    string kindLabel = ts.Kind == "plant_mark" ? "PLANT/MARK" : (isQuestItem ? "QUEST ITEM" : "LOCATE");
+                    string kindLabel = ts.NoPlace ? (i >= here ? "ANY MAP" : "ANYWHERE ON THIS MAP") : ts.Kind == "extract" ? "EXTRACT" : ts.Kind == "plant_mark" ? "PLANT/MARK" : (isQuestItem ? "QUEST ITEM" : "LOCATE");
                     topLine.Children.Add(new TextBlock
                     {
                         Text = "  " + kindLabel,

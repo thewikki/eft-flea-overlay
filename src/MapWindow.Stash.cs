@@ -71,17 +71,21 @@ namespace TarkovOverlay
                     if (_stashReader == null) _stashReader = new StashReader();
                     shot = _stashReader.Read(path, items);
                 }
-                Dispatcher.Invoke(new Action(delegate { ApplyStashShot(shot, items); }));
+                Dispatcher.Invoke(new Action(delegate { ApplyStashShot(shot, items, path); }));
             }
             catch (IOException) { throw; } // Still being written; the watcher tries again
             catch (Exception)
             {
                 Dispatcher.Invoke(new Action(delegate { SetStashNote("The last screenshot could not be read. Try another one.", true); }));
             }
-            finally { System.Threading.Interlocked.Decrement(ref _stashReading); }
+            finally
+            {
+                System.Threading.Interlocked.Decrement(ref _stashReading);
+                MemoryTrim.Schedule();
+            }
         }
 
-        private void ApplyStashShot(StashShot shot, List<FleaItemResult> items)
+        private void ApplyStashShot(StashShot shot, List<FleaItemResult> items, string path)
         {
             _items = items;
             _itemsMode = _state.GameMode;
@@ -90,16 +94,12 @@ namespace TarkovOverlay
                 SetStashNote(shot.Problem ?? "No items found in the last screenshot.", true);
                 return;
             }
-            int n = shot.Items.Count;
-            string note = "Last screenshot: " + CountText(n, "item") + " read" + (shot.Box != null ? " in " + shot.Box.Name : "") + ".";
+            int unread = _stash.Add(Quests.Current, shot, path);
+            string note = "Last screenshot: " + CountText(shot.Items.Count, "item") + " read" + (shot.Box != null ? " in " + shot.Box.Name : "") + ".";
             if (shot.Problem != null) note += " " + shot.Problem;
-            if (shot.CutOff > 0) note += " Items cut off at the edge were skipped: scroll a little and take another one.";
-            int unread = 0;
-            foreach (int s in shot.Unread) if (!shot.Hanging.Contains(s)) unread++;
-            if (unread > 0) note += " " + CountText(unread, "square") + " could not be read.";
-            _stashNote = note;
-            _stashNoteBad = shot.Problem != null || unread > 0;
-            _stash.Add(Quests.Current, shot);
+            if (unread > 0) note += " " + CountText(unread, "square") + " could not be read. If something covered them, such as the name under your mouse, take that part again.";
+            if (shot.StacksMissed > 0) note += " The size of " + CountText(shot.StacksMissed, "stack") + " could not be read and counts as 1.";
+            SetStashNote(note, shot.Problem != null || unread > 0 || shot.StacksMissed > 0);
         }
 
         private void SetStashNote(string text, bool bad)
@@ -112,6 +112,9 @@ namespace TarkovOverlay
         private void ReadRecentScreenshots()
         {
             string dir = ScreenshotFolder;
+            DateTime since = DateTime.UtcNow.AddDays(-2);
+            DateTime? cleared = _stash.Of(Quests.Current).ClearedUtc;
+            if (cleared.HasValue && cleared.Value > since) since = cleared.Value;
             SetStashNote("Reading...", false);
             Task.Run(delegate
             {
@@ -121,14 +124,14 @@ namespace TarkovOverlay
                     if (dir != null && Directory.Exists(dir)) files.AddRange(Directory.GetFiles(dir, "*.png"));
                 }
                 catch { }
-                files.RemoveAll(delegate(string f) { return ScreenshotWatcher.ParseFilename(f) != null || File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddHours(-12); });
+                files.RemoveAll(delegate(string f) { return ScreenshotWatcher.ParseFilename(f) != null || File.GetLastWriteTimeUtc(f) < since; });
                 files.Sort(delegate(string a, string b) { return File.GetLastWriteTimeUtc(a).CompareTo(File.GetLastWriteTimeUtc(b)); });
                 foreach (string f in files)
                 {
                     try { ReadStashScreenshot(f); }
                     catch { }
                 }
-                if (files.Count == 0) Dispatcher.BeginInvoke(new Action(delegate { SetStashNote("No screenshots from the last 12 hours that were taken outside a raid.", true); }));
+                if (files.Count == 0) Dispatcher.BeginInvoke(new Action(delegate { SetStashNote(cleared.HasValue ? "No screenshots taken outside a raid since you deleted all." : "No screenshots from the last two days that were taken outside a raid.", true); }));
             });
         }
 
@@ -244,7 +247,7 @@ namespace TarkovOverlay
             List<StashLine> lines = StashLines(shown);
             long total = 0;
             int count = 0;
-            foreach (StashLine l in lines) { total += l.Value; count += l.Count; }
+            foreach (StashLine l in lines) { total += l.Value; if (l.Item == null || !MoneyIds.Contains(l.Item.Id)) count += l.Count; }
 
             DockPanel head = new DockPanel { Margin = new Thickness(8, 6, 8, 2) };
             TextBlock worth = new TextBlock { Text = "about " + RubLong(total), FontSize = 15, FontWeight = FontWeights.Bold, Foreground = AppleYellowBrush, ToolTip = "The best of flea market (after the fee) and trader for each item. Guns are counted without your changes, and used items as if they were full." };
@@ -258,7 +261,10 @@ namespace TarkovOverlay
             if (p.UpdatedUtc.HasValue) seen += "Updated " + p.UpdatedUtc.Value.ToLocalTime().ToString("MMM d HH:mm") + ".";
             AddItemNote(seen, TextMutedBrush);
             if (_stashNote.Length > 0) AddItemNote(_stashNote, _stashNoteBad ? AppleOrangeBrush : TextMutedBrush);
+            int cut = p.Items.FindAll(delegate(StashItem i) { return i.Cut && i.Fir == "unsure"; }).Count;
+            if (cut > 0) AddItemNote(CountText(cut, "item") + (cut == 1 ? " was" : " were") + " cut off at the bottom of a picture. Answer below, or take one that shows them completely.", TextMutedBrush);
             _bottomListPanel.Children.Add(CreateStashAreas(p));
+            _bottomListPanel.Children.Add(CreateStashButtons(p));
 
             List<StashLine> ask = new List<StashLine>(), rest = new List<StashLine>();
             foreach (StashLine l in lines)
@@ -274,7 +280,6 @@ namespace TarkovOverlay
             }
             foreach (StashLine l in rest) _bottomListPanel.Children.Add(CreateStashRow(l));
             if (ask.Count + rest.Count == 0) AddItemNote("Nothing in your stash is called \"" + _stashSearchQuery + "\".", TextSecondaryBrush);
-            _bottomListPanel.Children.Add(CreateStashButtons(p));
         }
 
         // "1-13, 40-52"
@@ -325,27 +330,59 @@ namespace TarkovOverlay
             StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 8, 4, 8) };
             Button recent = CreateInlineTextButton("Read recent screenshots", 10.5, FontWeights.SemiBold);
             recent.Foreground = AppleBlueBrush;
-            recent.ToolTip = "Reads the stash screenshots of the last 12 hours again, for example ones taken while the overlay was closed";
+            recent.ToolTip = "Reads the stash screenshots of the last two days again, for example ones taken while the overlay was closed";
             recent.Click += delegate { ReadRecentScreenshots(); };
             sp.Children.Add(recent);
             if (p.Items.Count > 0)
             {
-                Button clear = CreateInlineTextButton("Empty this list", 10.5, FontWeights.SemiBold);
+                Button clear = CreateInlineTextButton("Delete all", 10.5, FontWeights.SemiBold);
                 clear.Foreground = TextMutedBrush;
                 clear.Margin = new Thickness(12, 0, 0, 0);
-                clear.ToolTip = "Starts over for this character. Nothing changes in Tarkov.";
+                clear.ToolTip = "Empties this list, with its containers, and deletes the screenshots it was read from. Nothing changes in Tarkov.";
                 bool asked = false;
                 clear.Click += delegate
                 {
-                    if (!asked) { asked = true; clear.Content = "Click again to empty the list"; clear.Foreground = AppleOrangeBrush; return; }
-                    _stashNote = "";
-                    _stashArea = "";
-                    _stash.Clear(Quests.Current);
-                    RebuildBottomList();
+                    int files = StashFilesOnDisk(p).Count;
+                    if (!asked)
+                    {
+                        asked = true;
+                        clear.Content = "Click again to empty the list" + (files > 0 ? " and move " + CountText(files, "screenshot") + " to the Recycle Bin" : "");
+                        clear.Foreground = AppleOrangeBrush;
+                        return;
+                    }
+                    DeleteWholeStash();
                 };
                 sp.Children.Add(clear);
             }
             return sp;
+        }
+
+        // Only pictures this list was read from, and only from the screenshot folder
+        private List<string> StashFilesOnDisk(StashProfile p)
+        {
+            return p.Files.FindAll(delegate(string f)
+            {
+                return ScreenshotFolder != null && File.Exists(f) && ScreenshotWatcher.ParseFilename(f) == null
+                    && string.Equals(Path.GetFullPath(Path.GetDirectoryName(f)), Path.GetFullPath(ScreenshotFolder).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+            });
+        }
+
+        internal Action<string> Discard = delegate(string f)
+        {
+            Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(f, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+        };
+
+        private void DeleteWholeStash()
+        {
+            int failed = 0;
+            foreach (string f in StashFilesOnDisk(_stash.Of(Quests.Current)))
+            {
+                try { Discard(f); }
+                catch { failed++; }
+            }
+            _stashArea = "";
+            _stash.Clear(Quests.Current);
+            SetStashNote(failed > 0 ? CountText(failed, "screenshot") + " could not be deleted. They will not be read again." : "", failed > 0);
         }
 
         private UIElement CreateStashRow(StashLine l)
@@ -375,7 +412,7 @@ namespace TarkovOverlay
             bool wanted = l.Fir > 0 && (l.Needed || quests.Length > 0);
             if (l.Fir > 0) info.Children.Add(StashTag("✓ " + l.Fir.ToString("N0") + " found in raid", wanted ? AppleYellowBrush : AppleGreenBrush, "Marked as found in raid"));
             if (l.Other > 0) info.Children.Add(StashTag(l.Other.ToString("N0") + " not found in raid", TextMutedBrush, null));
-            if (l.Unsure > 0) info.Children.Add(StashTag("? " + l.Unsure.ToString("N0") + " checkmark unclear", AppleOrangeBrush, "Not used for found-in-raid quests until you answer below"));
+            if (l.Unsure > 0) info.Children.Add(StashTag("? " + l.Unsure.ToString("N0") + (l.Parts[0].Cut ? " cut off in the picture" : " checkmark unclear"), AppleOrangeBrush, "Not used for found-in-raid quests until you answer below"));
             if (l.NotSure || l.Unsure > 0) info.Children.Add(StashTag(PlaceOf(l.Parts[0]), TextMutedBrush, null));
             if (quests.Length > 0) info.Children.Add(StashTag("NEEDED NOW: " + quests, AppleOrangeBrush, null));
             else if (l.Needed) info.Children.Add(StashTag("NEEDED NOW", AppleOrangeBrush, "Tarkov shows a yellow checkmark on it. The quest is not in the list of this app."));
