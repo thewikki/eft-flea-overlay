@@ -20,6 +20,13 @@ namespace TarkovOverlay
         public Rectangle Bounds;        // In the original picture
     }
 
+    public class OcrWordBox
+    {
+        public string Text;
+        public int Line;
+        public Rectangle Bounds;
+    }
+
     public class ScanCaptureResult
     {
         public Rectangle CaptureRect;
@@ -180,6 +187,38 @@ namespace TarkovOverlay
                 res.ContrastPassSegments = RecognizeSegmentsFromBitmap(raw, true, 2, relCursorX, relCursorY);
             }
             return res;
+        }
+
+        // Every word with its place, in reading order
+        public List<OcrWordBox> RecognizeWords(Bitmap raw, bool contrast, int scale)
+        {
+            List<OcrWordBox> words = new List<OcrWordBox>();
+            if (_engine == null) return words;
+            using (Bitmap scaled = new Bitmap(raw.Width * scale, raw.Height * scale, PixelFormat.Format32bppArgb))
+            {
+                using (Graphics g = Graphics.FromImage(scaled))
+                {
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(raw, 0, 0, scaled.Width, scaled.Height);
+                }
+                if (contrast) PreprocessForTarkovTooltip(scaled);
+                using (SoftwareBitmap sb = CreateSoftwareBitmap(scaled))
+                {
+                    OcrResult result = WaitAsync(_engine.RecognizeAsync(sb));
+                    if (result == null || result.Lines == null) return words;
+                    int line = 0;
+                    foreach (OcrLine l in result.Lines)
+                    {
+                        line++;
+                        foreach (OcrWord w in l.Words)
+                        {
+                            Rect r = w.BoundingRect;
+                            words.Add(new OcrWordBox { Text = w.Text, Line = line, Bounds = Rectangle.FromLTRB((int)(r.X / scale), (int)(r.Y / scale), (int)Math.Ceiling((r.X + r.Width) / scale), (int)Math.Ceiling((r.Y + r.Height) / scale)) });
+                        }
+                    }
+                }
+            }
+            return words;
         }
 
         public List<OcrTextSegment> RecognizeSegmentsFromBitmap(Bitmap raw, bool applyContrastInvert, int scaleFactor, double relCursorX, double relCursorY)

@@ -65,9 +65,23 @@ After a raid screenshot, a dotted green line leads from you to the closest extra
 
 Open the drawer at the bottom of the map and choose `Keys` for every key used on that map: the room or building it opens, how far away it is after a raid screenshot, and the quests that use it. `Quest` means the quest needs the door it opens; `Find or hand in` means it wants the key itself. Finished quests are left out. Click a key to zoom to its door, and right-click the bottom left of the dock to clear it. The `Keys` button at the top right marks all locks on the map (purple = quest key).
 
+## Stash
+
+Take a Tarkov screenshot of your character screen (`GEAR`) outside a raid. The overlay reads the stash on the right and everything you wear and carry on the left, and lists it under `Stash` in the drawer: how many you have, what it is worth, and which active quests want it. Scroll down and take another one until all rows are seen; the tab says which rows are missing. Every item is kept at its own row, so overlapping screenshots do not count twice, and a new screenshot replaces what was there.
+
+- `✓ found in raid` and `not found in raid` are counted separately. Quests that need found-in-raid items only get checked ones; other quests use unchecked items first. The mark is yellow when a quest you have now wants the item.
+- The boxes in `Items` fill in from your stash. One item is never used for two quests, and active quests go first.
+- An open container, such as a Scav Junk box, gets its own list. Close it for a picture of the stash behind it.
+- When two items share a short name, their pictures are compared with the ones from tarkov.dev. If it is still not certain, the tab asks.
+- The value is an estimate: guns without your changes, and used items as if they were full. Items cut off at the edge of the picture are skipped.
+- `End` as screenshot key also scrolls the stash to the bottom, so use another key such as `F12`.
+- 1440p and 4K are read best. At 1080p a few items can be missed.
+
+Tarkov's own files, memory and network are not used, only the screenshot.
+
 ## Screenshots
 
-With `Del:ON`, new Tarkov screenshots are deleted after they are read, including ones taken in the menus. Files that were there before, and files with any other name, are left alone.
+With `Del:ON`, new raid screenshots (the ones with coordinates in their name) are deleted after they are read. Screenshots taken in the menus, files that were there before, and all other files are left alone.
 
 ## Controls
 

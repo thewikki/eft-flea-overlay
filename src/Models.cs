@@ -31,6 +31,9 @@ namespace TarkovOverlay
         public int Width { get; set; }
         public int Height { get; set; }
         public bool IsFleaBanned { get; set; }
+        public int StackMax { get; set; }   // Above 1 for ammo and money
+        public int GridWidth { get; set; }  // Inside of a container, 0 for other items
+        public int GridHeight { get; set; }
 
         public int Slots
         {

@@ -107,6 +107,8 @@ namespace TarkovOverlay
                 return Dispatcher.Invoke(new Func<bool>(delegate { return _mapWindow.ApplyExtractList(lines); }));
             });
             _screenshotWatcher.ReadPicture = _extractReader.ReadScreenshot;
+            _screenshotWatcher.ReadMenuPicture = _mapWindow.ReadStashScreenshot;
+            _mapWindow.ScreenshotFolder = _screenshotWatcher.Folder;
 
             _logWatcher = new TarkovLogWatcher();
             _logWatcher.RaidStarting += _extractReader.WatchRaidStart;

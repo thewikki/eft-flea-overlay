@@ -105,7 +105,7 @@ namespace TarkovOverlay
         private Border _tabKeysUnderline;
         private MapTaskSpot _selectedTask;
 
-        private string _activeBottomTab = "extracts"; // "extracts", "tasks", "keys", "loot" or "items"
+        private string _activeBottomTab = "extracts"; // "extracts", "tasks", "keys", "loot", "items" or "stash"
         private string _extractFilter = "pmc";        // "raid", "pmc", "scav", "all"
         private ExtractListMatch _raidExtracts;       // Read from the in-game list; null until then
         private TarkovMapData _raidExtractsMap;
@@ -217,7 +217,8 @@ namespace TarkovOverlay
         {
             _state = state;
             Quests = new QuestProgress(System.IO.Path.Combine(StateStore.GetFolder(), "quests.json"));
-            Quests.Changed += delegate { Dispatcher.BeginInvoke(new Action(RefreshMapAndLists)); };
+            Quests.Changed += delegate { Dispatcher.BeginInvoke(new Action(delegate { UpdateQuestsFromStash(); RefreshMapAndLists(); })); };
+            InitStash();
             if (_state.PinnedTasks != null)
             {
                 foreach (string k in _state.PinnedTasks)
@@ -296,6 +297,7 @@ namespace TarkovOverlay
             if (_maps.Count == 0) return;
             Quests.SetCatalog(_maps[0].Quests);
             _needsByItem = null;
+            UpdateQuestsFromStash();
 
             TarkovMapData chosen = null;
             if (!string.IsNullOrEmpty(_liveRaidMapNormalizedName))
@@ -1152,7 +1154,7 @@ namespace TarkovOverlay
 
             _autoDeleteBtn = CreateInlineTextButton(_state.AutoDeleteScreenshots ? "Del:ON" : "Del:OFF", 10, FontWeights.SemiBold);
             _autoDeleteBtn.Foreground = _state.AutoDeleteScreenshots ? AppleYellowBrush : TextSecondaryBrush;
-            _autoDeleteBtn.ToolTip = "Delete new Tarkov screenshots after reading them, including ones taken in the menus";
+            _autoDeleteBtn.ToolTip = "Delete new Tarkov screenshots taken in a raid after reading them. Ones taken in the menus, such as your stash, are kept";
             _autoDeleteBtn.Click += delegate
             {
                 _state.AutoDeleteScreenshots = !_state.AutoDeleteScreenshots;
@@ -1949,6 +1951,7 @@ namespace TarkovOverlay
             };
             leftTabs.Children.Add(_tabLootBtn);
             leftTabs.Children.Add(BuildItemsTab());
+            leftTabs.Children.Add(BuildStashTab());
 
             sheetTopBar.Children.Add(leftTabs);
             Grid.SetRow(sheetTopBar, 0);
@@ -2011,6 +2014,7 @@ namespace TarkovOverlay
                 string typed = (_taskSearchBox.Text ?? "").Trim();
                 if (_activeBottomTab == "keys") _keySearchQuery = typed;
                 else if (_activeBottomTab == "items") SetItemQuery(typed);
+                else if (_activeBottomTab == "stash") _stashSearchQuery = typed;
                 else _taskSearchQuery = typed;
                 bool empty = string.IsNullOrEmpty(_taskSearchBox.Text);
                 _taskSearchPlaceholder.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
@@ -2242,9 +2246,11 @@ namespace TarkovOverlay
             bool onKeysTab = (_activeBottomTab == "keys");
             bool onLootTab = (_activeBottomTab == "loot");
             bool onItemsTab = (_activeBottomTab == "items");
-            bool onExtractsTab = !onTasksTab && !onKeysTab && !onLootTab && !onItemsTab;
+            bool onStashTab = (_activeBottomTab == "stash");
+            bool onExtractsTab = !onTasksTab && !onKeysTab && !onLootTab && !onItemsTab && !onStashTab;
             SaveButtons();
             RefreshItemsTab(onItemsTab);
+            RefreshStashTab(onStashTab);
             RefreshLegend();
             if (_layerUnBtn != null) _layerUnBtn.Foreground = _showUnLayer ? AppleBlueBrush : TextOffBrush;
             if (_layerLootBtn != null) _layerLootBtn.Foreground = _showLootLayer ? LootGoldBrush : TextOffBrush;
@@ -2271,14 +2277,15 @@ namespace TarkovOverlay
                 kv.Value.Foreground = active ? AppleYellowBrush : TextMutedBrush;
                 kv.Value.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
             }
-            if (_taskSearchBox != null && (onTasksTab || onKeysTab || onItemsTab))
+            if (_taskSearchBox != null && (onTasksTab || onKeysTab || onItemsTab || onStashTab))
             {
-                // Tasks, Keys and Items share the search box, each with its own text
-                string query = onKeysTab ? _keySearchQuery : onItemsTab ? _itemSearchQuery : _taskSearchQuery;
+                // Tasks, Keys, Items and Stash share the search box, each with its own text
+                string query = onKeysTab ? _keySearchQuery : onItemsTab ? _itemSearchQuery : onStashTab ? _stashSearchQuery : _taskSearchQuery;
                 if (_taskSearchBox.Text.Trim() != query) _taskSearchBox.Text = query;
                 _taskSearchPlaceholder.Text = onKeysTab
                     ? "Search keys, rooms, or quests (e.g. dorm, office, pharmacist)..."
                     : onItemsTab ? "Search any item for its price and quests, or a quest (e.g. bandage, salewa, shortage)..."
+                    : onStashTab ? "Search your stash..."
                     : "Search tasks, quest items, or buildings (e.g. dorms, watch, mole, gas)...";
                 _taskSearchBox.ToolTip = null;
             }
@@ -2302,7 +2309,7 @@ namespace TarkovOverlay
 
             if (_extractFilterPanel != null) _extractFilterPanel.Visibility = onExtractsTab ? Visibility.Visible : Visibility.Collapsed;
             if (_taskFilterPanel != null) _taskFilterPanel.Visibility = onTasksTab ? Visibility.Visible : Visibility.Collapsed;
-            if (_taskSearchContainer != null) _taskSearchContainer.Visibility = (onTasksTab || onKeysTab || onItemsTab) ? Visibility.Visible : Visibility.Collapsed;
+            if (_taskSearchContainer != null) _taskSearchContainer.Visibility = (onTasksTab || onKeysTab || onItemsTab || onStashTab) ? Visibility.Visible : Visibility.Collapsed;
 
             foreach (KeyValuePair<string, Button> kv in _extractFilterButtons)
             {
@@ -3378,6 +3385,10 @@ namespace TarkovOverlay
             else if (_activeBottomTab == "loot")
             {
                 RebuildLootList();
+            }
+            else if (_activeBottomTab == "stash")
+            {
+                RebuildStashList();
             }
             else if (_activeBottomTab == "items")
             {

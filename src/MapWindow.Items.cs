@@ -405,17 +405,18 @@ namespace TarkovOverlay
 
         private UIElement CreateHaveCounter(QuestItemNeed n)
         {
-            int have = Quests.HaveOf(n);
+            int have = Quests.HaveOf(n), stash = Quests.InStash(n);
             bool full = have >= n.Count;
             StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 2, 0) };
             bool steps = n.Count > 1 && n.Count <= 100;
-            if (steps) sp.Children.Add(CreateStepButton("−", n, have - 1, have > 0));
+            if (steps) sp.Children.Add(CreateStepButton("−", n, have - 1, have > stash));
 
             string count = n.Count == 1 ? "" : steps ? " " + have + "/" + n.Count : " " + n.Count.ToString("N0");
             Button box = CreateInlineTextButton((full ? "☑" : "☐") + count, 12, FontWeights.SemiBold);
             box.Foreground = full ? AppleGreenBrush : have > 0 ? AppleOrangeBrush : TextSecondaryBrush;
             box.MinWidth = steps ? 46 : 20;
             box.ToolTip = full ? "You have " + (n.Count == 1 ? "it" : "all " + n.Count.ToString("N0")) + ". Click to clear" : "Click when you have " + (n.Count == 1 ? "it" : "all " + n.Count.ToString("N0"));
+            if (stash > 0) box.ToolTip = (stash >= n.Count ? "All" : stash.ToString("N0")) + " of these are in your stash" + (full ? "" : ". Click when you have the rest");
             box.Click += delegate(object s, RoutedEventArgs e) { e.Handled = true; Quests.SetHave(n, full ? 0 : n.Count); };
             sp.Children.Add(box);
 

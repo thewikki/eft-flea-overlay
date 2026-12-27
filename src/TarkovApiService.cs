@@ -296,6 +296,7 @@ namespace TarkovOverlay
                 r.LastScanUtc = ParseUtcDate(GetString(item, "lastScan"));
                 r.Width = Math.Max(1, GetInt(item, "width"));
                 r.Height = Math.Max(1, GetInt(item, "height"));
+                r.StackMax = GetInt(item, "stackMaxSize");
 
                 if (item.ContainsKey("types") && item["types"] is ArrayList)
                 {
@@ -304,6 +305,7 @@ namespace TarkovOverlay
                     {
                         if (t == null) continue;
                         string ts = t.ToString();
+                        if (ts == "container") ReadGrid(item, r);
                         if (string.Equals(ts, "noFlea", StringComparison.OrdinalIgnoreCase)) r.IsFleaBanned = true;
                         else if (string.Equals(ts, "gun", StringComparison.OrdinalIgnoreCase)) r.IsGun = true;
                         else if (string.Equals(ts, "preset", StringComparison.OrdinalIgnoreCase)) { r.IsGun = true; r.IsPreset = true; }
@@ -407,6 +409,16 @@ namespace TarkovOverlay
             }
 
             return results;
+        }
+
+        private static void ReadGrid(Dictionary<string, object> item, FleaItemResult r)
+        {
+            Dictionary<string, object> props = item.ContainsKey("properties") ? item["properties"] as Dictionary<string, object> : null;
+            ArrayList grids = props != null && props.ContainsKey("grids") ? props["grids"] as ArrayList : null;
+            if (grids == null || grids.Count != 1) return;
+            Dictionary<string, object> grid = grids[0] as Dictionary<string, object>;
+            r.GridWidth = GetInt(grid, "width");
+            r.GridHeight = GetInt(grid, "height");
         }
 
         // Community-documented Flea fee formula for a single item:

@@ -82,6 +82,7 @@ namespace TarkovOverlay
         private readonly string _path;
         private QuestSave _save = new QuestSave();
         private Dictionary<string, QuestInfo> _catalog = new Dictionary<string, QuestInfo>();
+        private Dictionary<string, int> _fromStash = new Dictionary<string, int>(); // By QuestItemNeed.Id, for the current character
         private HashSet<string> _implied; // Must be done, because a later quest was started
 
         public event Action Changed;
@@ -96,6 +97,12 @@ namespace TarkovOverlay
                 if (string.IsNullOrEmpty(_save.Current)) _save.Current = "regular";
             }
             catch { _save = new QuestSave(); }
+        }
+
+        // The character that was played last
+        public string Current
+        {
+            get { lock (_lock) return _save.Current; }
         }
 
         public string ProfileLabel
@@ -177,7 +184,30 @@ namespace TarkovOverlay
         public int HaveOf(QuestItemNeed need)
         {
             int n;
-            lock (_lock) return Profile(_save.Current).Have.TryGetValue(need.Id, out n) ? Math.Min(n, need.Count) : 0;
+            lock (_lock) return Math.Max(Profile(_save.Current).Have.TryGetValue(need.Id, out n) ? Math.Min(n, need.Count) : 0, InStash(need));
+        }
+
+        // The part that the stash screenshots account for
+        public int InStash(QuestItemNeed need)
+        {
+            int n;
+            lock (_lock) return _fromStash.TryGetValue(need.Id, out n) ? Math.Min(n, need.Count) : 0;
+        }
+
+        public void SetFromStash(Dictionary<string, int> counts)
+        {
+            lock (_lock)
+            {
+                bool same = counts.Count == _fromStash.Count;
+                foreach (KeyValuePair<string, int> kv in counts)
+                {
+                    int n;
+                    same = same && _fromStash.TryGetValue(kv.Key, out n) && n == kv.Value;
+                }
+                if (same) return;
+                _fromStash = counts;
+            }
+            Notify();
         }
 
         public void SetHave(QuestItemNeed need, int count)

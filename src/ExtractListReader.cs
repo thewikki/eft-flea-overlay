@@ -208,7 +208,7 @@ namespace TarkovOverlay
 
             string best = null;
             double bestScore = 0;
-            bool tie = false;
+            bool tie = false, tagSkipped = false;
             // The game may put a short tag before the name, such as "UN" in "UN Dorms V-Ex"
             for (int skip = 0; skip <= 1 && skip < words.Count; skip++)
             {
@@ -222,11 +222,14 @@ namespace TarkovOverlay
                     double score = 1.0 - (double)Distance(text, name) / longest;
                     if (score < (name.Length < 5 ? 1.0 : 0.8)) continue;
                     bool sameName = string.Equals(best, ex.Name, StringComparison.OrdinalIgnoreCase);
-                    if (score > bestScore) { best = ex.Name; bestScore = score; tie = false; }
-                    else if (score == bestScore && !sameName) tie = true;
+                    if (score > bestScore) { best = ex.Name; bestScore = score; tie = false; tagSkipped = skip == 1; }
+                    else if (score == bestScore && !sameName && tagSkipped == (skip == 1)) tie = true;
                 }
             }
-            return tie ? null : best;
+            if (tie) return null;
+            // "UN Dorms V-Ex" and "Dorms V-Ex" are two extracts; the tag may have been read as "IJN"
+            MapExtractPoint tagged = tagSkipped ? extracts.Find(delegate(MapExtractPoint e) { return string.Equals(e.Name, "UN " + best, StringComparison.OrdinalIgnoreCase); }) : null;
+            return tagged != null ? tagged.Name : best;
         }
 
         // Letters and digits that text recognition mixes up become the same character
@@ -246,7 +249,7 @@ namespace TarkovOverlay
             return sb.ToString();
         }
 
-        private static int Distance(string a, string b)
+        internal static int Distance(string a, string b)
         {
             int[] prev = new int[b.Length + 1], cur = new int[b.Length + 1];
             for (int j = 0; j <= b.Length; j++) prev[j] = j;
