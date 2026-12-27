@@ -2879,6 +2879,7 @@ namespace TarkovOverlay
                     pin.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
                     {
                         e.Handled = true;
+                        if (Unselect(_selectedTask != null && capturedCluster.Spots.Contains(_selectedTask))) return;
                         _selectedKey = null;
                         _selectedExtract = null;
                         _selectedTask = capturedCluster.Spots[0];
@@ -3047,11 +3048,12 @@ namespace TarkovOverlay
                     StrokeThickness = isSel ? 1.8 : 1.2,
                     Cursor = Cursors.Hand,
                     Opacity = HasRaidExtracts() && !_raidExtracts.Extracts.Contains(ex) && !isSel ? 0.55 : 1,
-                    ToolTip = ex.Name + " (" + ex.Faction.ToUpperInvariant() + ")" + (IsHostile(ex) ? "\nHostile to you" : "") + (ex.Note.Length > 0 ? "\n" + ex.Note : "")
+                    ToolTip = ex.Name + " (" + ex.Faction.ToUpperInvariant() + ")" + (IsHostile(ex) ? "\nHostile to you" : "") + (ex.Note.Length > 0 ? "\n" + ex.Note : "") + (isSel ? "\nClick to unselect" : "")
                 };
                 dot.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
                 {
                     e.Handled = true;
+                    if (Unselect(_selectedExtract == capturedEx)) return;
                     _selectedTask = null;
                     _selectedKey = null;
                     _selectedExtract = capturedEx;
@@ -3136,7 +3138,22 @@ namespace TarkovOverlay
             // 7. Dashed Route Line to Selected Extract, Task Building or Key
             MapRoute route = _selectedTask == null && _selectedKey == null ? PlanRoute() : null;
             if (route != null) DrawRoute(route, toCanvas, cw, ch, topPad, bottomPad);
-            else if (hasPos && (_selectedExtract != null || _selectedTask != null || _selectedKey != null))
+            if (route == null && hasPos && ownExtracts.Count > 0)
+            {
+                // Also next to the line to something you picked: green dotted line to the closest extract that needs nothing, orange to one that needs something and is closer
+                Point pYou = toCanvas(_lastLocation.X, _lastLocation.Z);
+                MapExtractPoint closest = ClosestExtract(ownExtracts);
+                MapExtractPoint sooner = ownExtracts.Find(delegate(MapExtractPoint e) { return !IsHostile(e); });
+                // Orange only when it is really closer, not when both are in the same place
+                bool toSooner = sooner != null && !IsFreeExtract(sooner) && (!IsFreeExtract(closest) || ExtractDistance(sooner) < ExtractDistance(closest) - 1), toClosest = sooner != closest || IsFreeExtract(closest);
+                if (sooner == _selectedExtract) toSooner = false; // It has the line of what you picked already
+                if (closest == _selectedExtract) toClosest = false;
+                if (toSooner) DrawDottedLine(pYou, toCanvas(sooner.X, sooner.Z), AppleOrangeBrush);
+                if (toClosest) DrawDottedLine(pYou, toCanvas(closest.X, closest.Z), IsFreeExtract(closest) ? AppleGreenBrush : AppleRedBrush);
+                Rect taken = toSooner ? DrawLineName(sooner, pYou, toCanvas(sooner.X, sooner.Z), AppleOrangeBrush, Rect.Empty, cw, ch, topPad, bottomPad) : Rect.Empty;
+                if (toClosest) DrawLineName(closest, pYou, toCanvas(closest.X, closest.Z), IsFreeExtract(closest) ? AppleGreenBrush : AppleRedBrush, taken, cw, ch, topPad, bottomPad);
+            }
+            if (route == null && hasPos && (_selectedExtract != null || _selectedTask != null || _selectedKey != null))
             {
                 Point pYou = toCanvas(_lastLocation.X, _lastLocation.Z);
                 MapLock keyLock = _selectedKey != null ? ClosestLock(_selectedKey) : null;
@@ -3158,19 +3175,6 @@ namespace TarkovOverlay
                     Stroke = routeColor, StrokeThickness = 2.2,
                     StrokeDashArray = new DoubleCollection { 4, 3 }, IsHitTestVisible = false
                 });
-            }
-            else if (hasPos && ownExtracts.Count > 0)
-            {
-                // Nothing picked: green dotted line to the closest extract that needs nothing, orange to one that needs something and is closer
-                Point pYou = toCanvas(_lastLocation.X, _lastLocation.Z);
-                MapExtractPoint closest = ClosestExtract(ownExtracts);
-                MapExtractPoint sooner = ownExtracts.Find(delegate(MapExtractPoint e) { return !IsHostile(e); });
-                // Orange only when it is really closer, not when both are in the same place
-                bool toSooner = sooner != null && !IsFreeExtract(sooner) && (!IsFreeExtract(closest) || ExtractDistance(sooner) < ExtractDistance(closest) - 1), toClosest = sooner != closest || IsFreeExtract(closest);
-                if (toSooner) DrawDottedLine(pYou, toCanvas(sooner.X, sooner.Z), AppleOrangeBrush);
-                if (toClosest) DrawDottedLine(pYou, toCanvas(closest.X, closest.Z), IsFreeExtract(closest) ? AppleGreenBrush : AppleRedBrush);
-                Rect taken = toSooner ? DrawLineName(sooner, pYou, toCanvas(sooner.X, sooner.Z), AppleOrangeBrush, Rect.Empty, cw, ch, topPad, bottomPad) : Rect.Empty;
-                if (toClosest) DrawLineName(closest, pYou, toCanvas(closest.X, closest.Z), IsFreeExtract(closest) ? AppleGreenBrush : AppleRedBrush, taken, cw, ch, topPad, bottomPad);
             }
 
             // 8. Glowing YOU Pin + Exact Projected Vision Cone
@@ -3661,6 +3665,7 @@ namespace TarkovOverlay
                     mark.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
                     {
                         e.Handled = true;
+                        if (Unselect(_selectedExtract == captured)) return;
                         _selectedKey = null;
                         _selectedTask = null;
                         _selectedExtract = captured;
@@ -4030,8 +4035,23 @@ namespace TarkovOverlay
                 Math.Abs(up) < 2.5 ? "" : string.Format(" · {0:0}m {1}", Math.Abs(up), up > 0 ? "up" : "down"));
         }
 
+        // A click on what is selected already lets go of it: back to the whole map with the lines to the closest extract
+        private bool Unselect(bool isSelected)
+        {
+            if (!isSelected) return false;
+            _selectedTask = null;
+            _selectedKey = null;
+            _selectedExtract = null;
+            if (HasLivePositionOnActiveMap()) ShowFloorOf(_lastLocation.X, _lastLocation.Y, _lastLocation.Z);
+            else _floor = null;
+            ResetView();
+            RefreshMapAndLists();
+            return true;
+        }
+
         private void SelectKey(MapKey key, bool zoomToLock)
         {
+            if (Unselect(_selectedKey == key)) return;
             _selectedExtract = null;
             _selectedTask = null;
             _selectedKey = key;
@@ -4224,6 +4244,8 @@ namespace TarkovOverlay
                 row.MouseLeave += delegate { row.Background = capturedRestBg; };
                 row.MouseLeftButtonUp += delegate
                 {
+                    if (_selectedExtract == captured) SetSheetExpanded(false);
+                    if (Unselect(_selectedExtract == captured)) return;
                     _selectedTask = null;
                     _selectedKey = null;
                     _selectedExtract = captured;
@@ -4453,6 +4475,8 @@ namespace TarkovOverlay
                         ShowMap(other, captured);
                         return;
                     }
+                    if (_selectedTask == captured) SetSheetExpanded(false);
+                    if (Unselect(_selectedTask == captured)) return;
                     _selectedKey = null;
                     _selectedExtract = null;
                     _selectedTask = captured;
