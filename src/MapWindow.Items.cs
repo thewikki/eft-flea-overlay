@@ -69,7 +69,7 @@ namespace TarkovOverlay
         private UIElement BuildItemsTab()
         {
             _tabItemsBtn = CreateTabButton("Items", out _tabItemsText, out _tabItemsUnderline);
-            _tabItemsBtn.Margin = new Thickness(16, 0, 0, 0);
+            _tabItemsBtn.Margin = new Thickness(13, 0, 0, 0);
             _tabItemsBtn.ToolTip = "Search items for prices and quests, and mark what you already have";
             _tabItemsBtn.Click += delegate { OpenItemsTab(_itemSearchQuery); };
             return _tabItemsBtn;
@@ -77,7 +77,7 @@ namespace TarkovOverlay
 
         private UIElement BuildItemFilterPanel()
         {
-            _hideFinishedBtn = CreateInlineTextButton("Hide finished", 10.5, FontWeights.SemiBold);
+            _hideFinishedBtn = CreateFilterButton("Hide finished");
             _hideFinishedBtn.Visibility = Visibility.Collapsed;
             _hideFinishedBtn.Click += delegate
             {
@@ -92,11 +92,10 @@ namespace TarkovOverlay
         {
             if (_tabItemsText == null) return;
             _tabItemsText.Foreground = active ? TextPrimaryBrush : TextMutedBrush;
-            _tabItemsText.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
-            _tabItemsUnderline.Background = active ? AppleGreenBrush : Brushes.Transparent;
+            _tabItemsUnderline.Background = active ? AppleYellowBrush : Brushes.Transparent;
             _hideFinishedBtn.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
             _hideFinishedBtn.Content = _state.HideFinishedQuests ? "Finished quests: hidden" : "Finished quests: shown";
-            _hideFinishedBtn.Foreground = _state.HideFinishedQuests ? AppleGreenBrush : TextMutedBrush;
+            SetPicked(_hideFinishedBtn, _state.HideFinishedQuests);
             _hideFinishedBtn.ToolTip = _state.HideFinishedQuests ? "Click to show quests you have finished" : "Click to hide quests you have finished";
         }
 
@@ -161,7 +160,7 @@ namespace TarkovOverlay
             for (int i = 0; i < quests.Count && i < _questsShown; i++) _bottomListPanel.Children.Add(CreateQuestBlock(quests[i]));
             if (quests.Count > _questsShown)
             {
-                Button more = CreateInlineTextButton(string.Format("Show more ({0} left)", quests.Count - _questsShown), 11, FontWeights.SemiBold);
+                Button more = CreateInlineTextButton(string.Format("Show more ({0} left)", quests.Count - _questsShown), 12, FontWeights.SemiBold);
                 more.Margin = new Thickness(8, 8, 8, 8);
                 more.Foreground = AppleBlueBrush;
                 more.Click += delegate { _questsShown += QuestPage; RebuildBottomList(); };
@@ -274,7 +273,7 @@ namespace TarkovOverlay
             {
                 Text = item.HasFleaPrice ? "Flea " + (item.FleaEuros > 0 ? "€" + item.FleaEuros.ToString("N0") + " ≈ " : "") + Rub(item.FleaSellPrice)
                     : item.IsFleaBanned ? "Not on the flea market" : item.FleaClosed ? "Season flea not open yet" : "No flea offers",
-                FontSize = 11.5,
+                FontSize = 12.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = !item.HasFleaPrice ? TextMutedBrush : valuable ? AppleYellowBrush : TextPrimaryBrush,
                 HorizontalAlignment = HorizontalAlignment.Right,
@@ -285,7 +284,7 @@ namespace TarkovOverlay
             prices.Children.Add(new TextBlock
             {
                 Text = item.HasTraderPrice ? item.EffectiveBestTraderName + " " + Rub(item.EffectiveBestTraderPriceRub) : "No trader buys it",
-                FontSize = 10,
+                FontSize = 11,
                 Foreground = TextSecondaryBrush,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 ToolTip = "Best trader to sell it to"
@@ -294,13 +293,13 @@ namespace TarkovOverlay
             head.Children.Add(prices);
 
             StackPanel names = new StackPanel();
-            names.Children.Add(new TextBlock { Text = item.Name, FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextPrimaryBrush, TextTrimming = TextTrimming.CharacterEllipsis });
+            names.Children.Add(new TextBlock { Text = item.Name, FontSize = 13, FontWeight = FontWeights.Bold, Foreground = TextPrimaryBrush, TextTrimming = TextTrimming.CharacterEllipsis });
             string sub = item.ShortName == item.Name ? "" : item.ShortName;
             if (item.Slots > 1) sub += (sub.Length > 0 ? " · " : "") + Rub(item.BestPricePerSlot) + " per slot";
             int keep = CountToKeep(item.Id);
             StackPanel subLine = new StackPanel { Orientation = Orientation.Horizontal };
-            if (sub.Length > 0) subLine.Children.Add(new TextBlock { Text = sub, FontSize = 10, Foreground = TextMutedBrush });
-            if (keep > 0) subLine.Children.Add(new TextBlock { Text = (sub.Length > 0 ? "  " : "") + "KEEP " + keep.ToString("N0") + " FOR QUESTS", FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = AppleOrangeBrush, VerticalAlignment = VerticalAlignment.Center });
+            if (sub.Length > 0) subLine.Children.Add(new TextBlock { Text = sub, FontSize = 11, Foreground = TextMutedBrush });
+            if (keep > 0) subLine.Children.Add(new TextBlock { Text = (sub.Length > 0 ? "  " : "") + "KEEP " + keep.ToString("N0") + " FOR QUESTS", FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = AppleOrangeBrush, VerticalAlignment = VerticalAlignment.Center });
             names.Children.Add(subLine);
             head.Children.Add(names);
             block.Children.Add(head);
@@ -332,7 +331,7 @@ namespace TarkovOverlay
                 }
             }
             string note = quests.Count == 0 && hidden == 0 ? "No quest needs it" : hidden > 0 ? CountText(hidden, "finished quest") + " hidden" : "";
-            if (note.Length > 0) block.Children.Add(new TextBlock { Text = note, FontSize = 10, Foreground = TextOffBrush, Margin = new Thickness(4, 2, 0, 0) });
+            if (note.Length > 0) block.Children.Add(new TextBlock { Text = note, FontSize = 11, Foreground = TextOffBrush, Margin = new Thickness(4, 2, 0, 0) });
             return WrapItemBlock(block);
         }
 
@@ -343,7 +342,7 @@ namespace TarkovOverlay
             StackPanel block = new StackPanel();
             block.Children.Add(CreateQuestTitle(q));
             foreach (QuestItemNeed n in q.Items) block.Children.Add(CreateNeedRow(q, n, false));
-            if (q.Items.Count == 0) block.Children.Add(new TextBlock { Text = "Needs no items", FontSize = 10, Foreground = TextOffBrush, Margin = new Thickness(26, 1, 0, 0) });
+            if (q.Items.Count == 0) block.Children.Add(new TextBlock { Text = "Needs no items", FontSize = 11, Foreground = TextOffBrush, Margin = new Thickness(26, 1, 0, 0) });
             return WrapItemBlock(block);
         }
 
@@ -355,7 +354,7 @@ namespace TarkovOverlay
             line.Children.Add(new TextBlock
             {
                 Text = q.Name,
-                FontSize = 11.5,
+                FontSize = 12.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = status == "done" ? TextMutedBrush : TextPrimaryBrush,
                 TextDecorations = status == "done" ? TextDecorations.Strikethrough : null,
@@ -363,11 +362,11 @@ namespace TarkovOverlay
                 VerticalAlignment = VerticalAlignment.Center
             });
             string tag = status == "done" ? "FINISHED" : HasAllItems(q) ? "ITEMS READY" : status == "active" ? "ACTIVE" : "";
-            if (tag.Length > 0) line.Children.Add(new TextBlock { Text = "  " + tag, FontSize = 9, FontWeight = FontWeights.Bold, Foreground = tag == "ACTIVE" ? AppleOrangeBrush : AppleGreenBrush, VerticalAlignment = VerticalAlignment.Center });
+            if (tag.Length > 0) line.Children.Add(new TextBlock { Text = "  " + tag, FontSize = 10, FontWeight = FontWeights.Bold, Foreground = tag == "ACTIVE" ? AppleOrangeBrush : AppleGreenBrush, VerticalAlignment = VerticalAlignment.Center });
             string who = q.Trader;
             if (q.MinLevel > 1) who += (who.Length > 0 ? " · " : "") + "level " + q.MinLevel;
             if (!string.IsNullOrEmpty(q.Side)) who += " · " + q.Side + " only";
-            line.Children.Add(new TextBlock { Text = "  " + who, FontSize = 10, Foreground = TextMutedBrush, VerticalAlignment = VerticalAlignment.Center });
+            line.Children.Add(new TextBlock { Text = "  " + who, FontSize = 11, Foreground = TextMutedBrush, VerticalAlignment = VerticalAlignment.Center });
             return line;
         }
 
@@ -393,11 +392,11 @@ namespace TarkovOverlay
                 text.Children.Add(CreateQuestTitle(q));
                 if (n.IsAnyOfKind) how += " · any of " + n.ItemIds.Count + " items: " + n.Text;
                 else if (n.ItemIds.Count > 1) how += " · " + n.Text;
-                text.Children.Add(new TextBlock { Text = how, FontSize = 10, Foreground = done ? TextOffBrush : TextSecondaryBrush, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = how, Margin = new Thickness(26, 0, 0, 0) });
+                text.Children.Add(new TextBlock { Text = how, FontSize = 11, Foreground = done ? TextOffBrush : TextSecondaryBrush, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = how, Margin = new Thickness(26, 0, 0, 0) });
             }
             else
             {
-                TextBlock line = new TextBlock { FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = n.Text };
+                TextBlock line = new TextBlock { FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, ToolTip = n.Text };
                 line.Inlines.Add(new System.Windows.Documents.Run(n.Text) { Foreground = done ? TextOffBrush : TextPrimaryBrush });
                 line.Inlines.Add(new System.Windows.Documents.Run("  " + how) { Foreground = done ? TextOffBrush : TextMutedBrush });
                 if (n.ItemIds.Count == 1)
@@ -421,7 +420,7 @@ namespace TarkovOverlay
             if (steps) sp.Children.Add(CreateStepButton("−", n, have - 1, have > stash));
 
             string count = " " + have.ToString("N0") + "/" + n.Count.ToString("N0");
-            Button box = CreateInlineTextButton((full ? "☑" : "☐") + count, 12, FontWeights.SemiBold);
+            Button box = CreateInlineTextButton((full ? "☑" : "☐") + count, 13, FontWeights.SemiBold);
             box.Foreground = full ? AppleGreenBrush : have > 0 ? AppleOrangeBrush : TextSecondaryBrush;
             box.MinWidth = steps ? 46 : 20;
             box.ToolTip = full ? "You have " + (n.Count == 1 ? "it" : "all " + n.Count.ToString("N0")) + ". Click to clear" : "Click when you have " + (n.Count == 1 ? "it" : "all " + n.Count.ToString("N0"));
@@ -450,12 +449,12 @@ namespace TarkovOverlay
 
         private void AddItemHeading(string text)
         {
-            _bottomListPanel.Children.Add(new TextBlock { Text = text, FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = TextMutedBrush, Margin = new Thickness(8, 9, 8, 1) });
+            _bottomListPanel.Children.Add(new TextBlock { Text = text, FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = TextMutedBrush, Margin = new Thickness(8, 9, 8, 1) });
         }
 
         private void AddItemNote(string text, Brush color)
         {
-            _bottomListPanel.Children.Add(new TextBlock { Text = text, FontSize = 10, Foreground = color, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 2, 8, 4) });
+            _bottomListPanel.Children.Add(new TextBlock { Text = text, FontSize = 11, Foreground = color, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 2, 8, 4) });
         }
 
         // ==================== WHAT TO KEEP ====================
@@ -511,7 +510,7 @@ namespace TarkovOverlay
             if (string.IsNullOrEmpty(questId) || !_activeMap.Quests.TryGetValue(questId, out q) || q.Items.Count == 0 || Quests.StatusOf(questId) == "done") return null;
             int ready = 0;
             foreach (QuestItemNeed n in q.Items) if (Quests.HaveOf(n) >= n.Count) ready++;
-            Button b = CreateInlineTextButton(string.Format("Items {0}/{1}", ready, q.Items.Count), 9.5, FontWeights.SemiBold);
+            Button b = CreateInlineTextButton(string.Format("Items {0}/{1}", ready, q.Items.Count), 10.5, FontWeights.SemiBold);
             b.Foreground = ready == q.Items.Count ? AppleGreenBrush : AppleBlueBrush;
             b.Margin = new Thickness(8, 0, 0, 0);
             b.ToolTip = "See the items this quest needs and mark the ones you have";

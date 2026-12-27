@@ -60,7 +60,9 @@ namespace TarkovOverlay
             {
                 string path = GetStatePath();
                 string json = JsonSerializer.Serialize(state);
-                File.WriteAllText(path, json);
+                // In two steps, so that a PC that turns off halfway does not lose the settings
+                File.WriteAllText(path + ".tmp", json);
+                File.Move(path + ".tmp", path, true);
             }
             catch
             {

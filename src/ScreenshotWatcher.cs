@@ -31,6 +31,7 @@ namespace TarkovOverlay
         private readonly HashSet<string> _seenFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly DateTime _startedUtc;
         private Timer _dirCheckTimer;
+        private readonly HashSet<FileSystemWatcher> _broken = new HashSet<FileSystemWatcher>();
         private bool _disposed;
 
         public bool AutoDeleteAfterRead { get; set; }
@@ -81,6 +82,14 @@ namespace TarkovOverlay
             if (_disposed) return;
             lock (_watchers)
             {
+                // A folder that was deleted needs a new watcher when it comes back
+                foreach (FileSystemWatcher old in _watchers.FindAll(delegate(FileSystemWatcher w) { return _broken.Contains(w) || !Directory.Exists(w.Path); }))
+                {
+                    _watchers.Remove(old);
+                    _broken.Remove(old);
+                    _attachedDirs.Remove(old.Path);
+                    old.Dispose();
+                }
                 foreach (string dir in _candidateDirs)
                 {
                     if (_attachedDirs.Contains(dir)) continue;
@@ -92,6 +101,7 @@ namespace TarkovOverlay
                         fsw.NotifyFilter = NotifyFilters.FileName | NotifyFilters.CreationTime | NotifyFilters.LastWrite;
                         fsw.Created += OnFileEvent;
                         fsw.Renamed += OnFileEvent;
+                        fsw.Error += delegate(object s, ErrorEventArgs e) { lock (_watchers) _broken.Add((FileSystemWatcher)s); };
                         fsw.EnableRaisingEvents = true;
                         _watchers.Add(fsw);
                         _attachedDirs.Add(dir);

@@ -51,6 +51,7 @@ namespace TarkovOverlay
         private string _lastDetectedMap;
         private DateTime _lastMapEventUtc = DateTime.MinValue;
         private bool _disposed;
+        private int _polling;
 
         public event Action<string> RaidMapDetected;
         public event Action RaidStarting; // The countdown before a raid has begun
@@ -133,7 +134,7 @@ namespace TarkovOverlay
 
         private void PollLogs(bool isInitialScan)
         {
-            if (_disposed) return;
+            if (_disposed || Interlocked.Exchange(ref _polling, 1) == 1) return; // The last look is still busy
             try
             {
                 string newestLog = FindNewestApplicationLog();
@@ -167,6 +168,10 @@ namespace TarkovOverlay
             }
             catch
             {
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _polling, 0);
             }
         }
 

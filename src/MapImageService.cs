@@ -337,7 +337,8 @@ namespace TarkovOverlay
 
         // ==================== FLOORS ====================
 
-        private static MapFloor _floorShown; // Only one floor stays in memory
+        private static MapFloor _floorShown;
+        private static MapFloor _floorWanted; // The last one asked for // Only one floor stays in memory
         private static BitmapImage _floorImage;
 
         public static BitmapImage TryGetFloorInMemory(MapFloor floor)
@@ -363,6 +364,7 @@ namespace TarkovOverlay
             string key = floor.Map + "/" + floor.Label;
             lock (_lock)
             {
+                _floorWanted = floor;
                 if (_floorShown == floor && _floorImage != null) return Task.FromResult(_floorImage);
                 Task<BitmapImage> existing;
                 if (_inFlight.TryGetValue(key, out existing)) return existing;
@@ -371,18 +373,23 @@ namespace TarkovOverlay
                     try
                     {
                         string path = GetCacheFilePath(floor.Map + "_floor_" + floor.Label);
-                        if (!File.Exists(path) || LoadFrozenBitmapFromFile(path) == null)
+                        BitmapImage loaded = File.Exists(path) ? LoadFrozenBitmapFromFile(path) : null;
+                        if (loaded == null)
                         {
                             if (floor.TileUrlTemplate != null) BuildFloorFromTiles(floor, path);
                             else BuildFloorFromSvg(floor, path);
+                            loaded = File.Exists(path) ? LoadFrozenBitmapFromFile(path) : null;
                         }
-                        BitmapImage loaded = File.Exists(path) ? LoadFrozenBitmapFromFile(path) : null;
                         if (loaded != null)
                         {
                             lock (_lock)
                             {
-                                _floorShown = floor;
-                                _floorImage = loaded;
+                                // Not when another floor was asked for since: that one would disappear again
+                                if (_floorWanted == floor)
+                                {
+                                    _floorShown = floor;
+                                    _floorImage = loaded;
+                                }
                             }
                             MemoryTrim.Schedule();
                         }

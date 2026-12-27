@@ -24,11 +24,11 @@ namespace TarkovOverlay
         private const int HOTKEY_SCAN_MODDED_GUN = 9003;
 
         // Style #2: Apple Dynamic Island Capsule Palette
-        private static readonly SolidColorBrush BgIslandBrush = BrushFromHex("#F8000000");
-        private static readonly SolidColorBrush DividerBrush = BrushFromHex("#24FFFFFF");
-        private static readonly SolidColorBrush BorderYellowBrush = BrushFromHex("#CCFFD60A");
+        private static readonly SolidColorBrush BgIslandBrush = BrushFromHex("#F60F1217");
+        private static readonly SolidColorBrush DividerBrush = BrushFromHex("#1AFFFFFF");
+        private static readonly SolidColorBrush BorderYellowBrush = BrushFromHex("#90FFD60A");
         private static readonly SolidColorBrush BorderCyanBrush = BrushFromHex("#4564D2FF");
-        private static readonly SolidColorBrush BorderMutedBrush = BrushFromHex("#30FFFFFF");
+        private static readonly SolidColorBrush BorderMutedBrush = BrushFromHex("#24FFFFFF");
 
         private static readonly SolidColorBrush AppleYellowBrush = BrushFromHex("#FFFFD60A");
         private static readonly SolidColorBrush AppleYellowSoftBrush = BrushFromHex("#FFC9B458");
@@ -37,8 +37,8 @@ namespace TarkovOverlay
         private static readonly SolidColorBrush AppleRedBrush = BrushFromHex("#FFFF453A");
 
         private static readonly SolidColorBrush TextPrimaryBrush = BrushFromHex("#FFFFFFFF");
-        private static readonly SolidColorBrush TextSecondaryBrush = BrushFromHex("#FFAEAEB2");
-        private static readonly SolidColorBrush TextMutedBrush = BrushFromHex("#FF8E8E93");
+        private static readonly SolidColorBrush TextSecondaryBrush = BrushFromHex("#FFB8BBC4");
+        private static readonly SolidColorBrush TextMutedBrush = BrushFromHex("#FF969AA5");
 
         private readonly OverlayState _state;
         private readonly HoverOcrScanner _scanner;
@@ -109,7 +109,7 @@ namespace TarkovOverlay
             });
             _screenshotWatcher.ReadPicture = _extractReader.ReadScreenshot;
             _screenshotWatcher.ReadMenuPicture = _mapWindow.ReadStashScreenshot;
-            _mapWindow.ScreenshotFolder = _screenshotWatcher.Folder;
+            _mapWindow.FindScreenshotFolder = delegate { return _screenshotWatcher.Folder; };
 
             _logWatcher = new TarkovLogWatcher();
             _logWatcher.RaidStarting += _extractReader.WatchRaidStart;
@@ -365,7 +365,7 @@ namespace TarkovOverlay
             _primarySubRightText = new TextBlock
             {
                 Text = "~$685 · ~€622",
-                FontSize = 10,
+                FontSize = 10.5,
                 Foreground = AppleYellowSoftBrush,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(10, 0, 0, 0)
@@ -422,7 +422,7 @@ namespace TarkovOverlay
             _extraHintText = new TextBlock
             {
                 Text = "",
-                FontSize = 9.5,
+                FontSize = 10,
                 Foreground = TextMutedBrush,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 5, 0, 0),
@@ -471,6 +471,7 @@ namespace TarkovOverlay
             }
 
             _currentItem = item;
+            _cursorFollowTimer.Start();
             _matchedCursorX = cursorX;
             _matchedCursorY = cursorY;
 
@@ -784,7 +785,11 @@ namespace TarkovOverlay
                     return;
                 }
 
-                if (_currentItem == null) return;
+                if (_currentItem == null)
+                {
+                    _cursorFollowTimer.Stop(); // Nothing to follow until the next price
+                    return;
+                }
 
                 if (_isPaused || !IsCursorVisible())
                 {
@@ -1200,6 +1205,7 @@ namespace TarkovOverlay
             NativeMethods.POINT pt;
             NativeMethods.GetCursorPos(out pt);
             _isPreviewActive = true;
+            _cursorFollowTimer.Start();
             _previewEndUtc = DateTime.UtcNow.AddSeconds(3);
             DisplayItemTooltip(demo, pt.X, pt.Y);
         }
@@ -1221,6 +1227,7 @@ namespace TarkovOverlay
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
                         _isPreviewActive = true;
+                        _cursorFollowTimer.Start();
                         _previewEndUtc = DateTime.UtcNow.AddSeconds(6.0);
                         if (gunRes != null)
                         {
@@ -1288,6 +1295,7 @@ namespace TarkovOverlay
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
                         _isPreviewActive = true;
+                        _cursorFollowTimer.Start();
                         _previewEndUtc = DateTime.UtcNow.AddSeconds(3.5);
                         if (hit != null)
                         {

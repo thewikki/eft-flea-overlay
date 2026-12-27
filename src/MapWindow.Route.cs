@@ -138,19 +138,19 @@ namespace TarkovOverlay
         {
             if (route == null) return;
             DockPanel head = new DockPanel { Margin = new Thickness(8, 4, 8, 3) };
-            Button clear = CreateInlineTextButton("Clear route", 10, FontWeights.SemiBold);
+            Button clear = CreateInlineTextButton("Clear route", 11, FontWeights.SemiBold);
             clear.Foreground = TextSecondaryBrush;
             clear.Click += delegate { ClearRoute(); };
             DockPanel.SetDock(clear, Dock.Right);
             head.Children.Add(clear);
             bool known = HasLivePositionOnActiveMap();
-            head.Children.Add(new TextBlock { Text = string.Format("YOUR ROUTE · {0:0} m {1}", route.Length, known ? "in straight lines" : "from the first stop"), FontSize = 10, FontWeight = FontWeights.Bold, Foreground = AppleGreenBrush, ToolTip = "The shortest order, measured in straight lines. Walls, fences and minefields are not taken into account." });
+            head.Children.Add(new TextBlock { Text = string.Format("YOUR ROUTE · {0:0} m {1}", route.Length, known ? "in straight lines" : "from the first stop"), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = AppleGreenBrush, ToolTip = "The shortest order, measured in straight lines. Walls, fences and minefields are not taken into account." });
             _bottomListPanel.Children.Add(head);
 
             for (int i = 0; i < route.Stops.Count; i++)
             {
                 MapTaskSpot stop = route.Stops[i];
-                Button done = CreateInlineTextButton("Done", 10.5, FontWeights.SemiBold);
+                Button done = CreateInlineTextButton("Done", 11.5, FontWeights.SemiBold);
                 done.Foreground = AppleBlueBrush;
                 done.ToolTip = "Takes this stop off the route. The quest itself is not changed.";
                 done.Click += delegate(object s, RoutedEventArgs e) { e.Handled = true; ToggleRoute(stop); };
@@ -163,12 +163,12 @@ namespace TarkovOverlay
                 Button change = null;
                 if (route.EndQuest != null)
                 {
-                    change = CreateInlineTextButton("Remove", 10.5, FontWeights.SemiBold);
+                    change = CreateInlineTextButton("Remove", 11.5, FontWeights.SemiBold);
                     change.Click += delegate(object s, RoutedEventArgs e) { e.Handled = true; ToggleRoute(route.EndQuest); };
                 }
                 else if (_selectedExtract != null)
                 {
-                    change = CreateInlineTextButton("Best one", 10.5, FontWeights.SemiBold);
+                    change = CreateInlineTextButton("Best one", 11.5, FontWeights.SemiBold);
                     change.ToolTip = "Let the route choose the extract";
                     change.Click += delegate(object s, RoutedEventArgs e) { e.Handled = true; _selectedExtract = null; RefreshMapAndLists(); };
                 }
@@ -188,15 +188,15 @@ namespace TarkovOverlay
                 DockPanel.SetDock(action, Dock.Right);
                 row.Children.Add(action);
             }
-            TextBlock distance = new TextBlock { Text = leg < 0 ? "start" : string.Format("{0:0}m", leg), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = color, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            TextBlock distance = new TextBlock { Text = leg < 0 ? "start" : string.Format("{0:0}m", leg), FontSize = 12, FontWeight = FontWeights.Bold, Foreground = color, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(distance, Dock.Right);
             row.Children.Add(distance);
-            TextBlock number = new TextBlock { Text = mark, Width = 20, FontSize = 12, FontWeight = FontWeights.Bold, Foreground = color, VerticalAlignment = VerticalAlignment.Center };
+            TextBlock number = new TextBlock { Text = mark, Width = 20, FontSize = 13, FontWeight = FontWeights.Bold, Foreground = color, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(number, Dock.Left);
             row.Children.Add(number);
             StackPanel text = new StackPanel();
-            text.Children.Add(new TextBlock { Text = name, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush, TextTrimming = TextTrimming.CharacterEllipsis });
-            text.Children.Add(new TextBlock { Text = about, ToolTip = about, FontSize = 10, Foreground = TextSecondaryBrush, TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = name, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush, TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = about, ToolTip = about, FontSize = 11, Foreground = TextSecondaryBrush, TextTrimming = TextTrimming.CharacterEllipsis });
             row.Children.Add(text);
             _bottomListPanel.Children.Add(row);
         }

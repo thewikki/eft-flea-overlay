@@ -24,7 +24,7 @@ namespace TarkovOverlay
         private Button CreateTaskDetailsButton(MapTaskSpot t)
         {
             bool open = _openTasks.Contains(t.UniqueKey);
-            Button b = CreateInlineTextButton(open ? "Details ▾" : "Details ▸", 10, FontWeights.SemiBold);
+            Button b = CreateInlineTextButton(open ? "Details ▾" : "Details ▸", 11, FontWeights.SemiBold);
             b.Foreground = open ? TextPrimaryBrush : TextSecondaryBrush;
             b.Margin = new Thickness(12, 0, 0, 0);
             b.VerticalAlignment = VerticalAlignment.Center;
@@ -43,9 +43,9 @@ namespace TarkovOverlay
 
             string who = q.MinLevel > 1 ? "From level " + q.MinLevel : "";
             if (done) who += (who.Length > 0 ? " · " : "") + "Marked as finished; click ✓ if that is wrong";
-            if (who.Length > 0) all.Children.Add(new TextBlock { Text = who, FontSize = 10, Foreground = TextMutedBrush, Margin = new Thickness(0, 0, 0, 3) });
+            if (who.Length > 0) all.Children.Add(new TextBlock { Text = who, FontSize = 11, Foreground = TextMutedBrush, Margin = new Thickness(0, 0, 0, 3) });
 
-            foreach (string step in QuestSteps(q)) all.Children.Add(new TextBlock { Text = "•  " + step, FontSize = 10.5, Foreground = TextPrimaryBrush, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 1) });
+            foreach (string step in QuestSteps(q)) all.Children.Add(new TextBlock { Text = "•  " + step, FontSize = 11.5, Foreground = TextPrimaryBrush, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 1) });
             foreach (QuestItemNeed n in q.Items) all.Children.Add(CreateNeedCard(n, done));
             return all;
         }
@@ -103,14 +103,14 @@ namespace TarkovOverlay
             StackPanel text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             StackPanel first = new StackPanel { Orientation = Orientation.Horizontal };
             if (!done) first.Children.Add(CreateHaveCounter(n));
-            first.Children.Add(new TextBlock { Text = n.Text, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(done ? 0 : 6, 0, 0, 0) });
+            first.Children.Add(new TextBlock { Text = n.Text, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(done ? 0 : 6, 0, 0, 0) });
             text.Children.Add(first);
 
             string how = n.Kind == "key" ? "Opens a door for it" : (n.Kind == "place" ? "Place " : n.Kind == "find" ? "Find " : "Hand in ") + n.Count.ToString("N0");
             if (n.FoundInRaid) how += ", found in raid";
             if (n.Optional) how += ", optional";
             if (n.IsAnyOfKind) how += " · any of " + n.ItemIds.Count + " items";
-            TextBlock line = new TextBlock { FontSize = 10, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(done ? 0 : 10, 1, 0, 0) };
+            TextBlock line = new TextBlock { FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(done ? 0 : 10, 1, 0, 0) };
             line.Inlines.Add(new System.Windows.Documents.Run(how) { Foreground = n.FoundInRaid ? AppleOrangeBrush : TextSecondaryBrush });
             line.Inlines.Add(new System.Windows.Documents.Run("   " + InStashText(n)) { Foreground = TextMutedBrush });
             text.Children.Add(line);

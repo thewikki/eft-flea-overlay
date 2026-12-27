@@ -20,9 +20,9 @@ namespace TarkovOverlay
     public partial class MapWindow : Window
     {
         // Dynamic Island Design Tokens (matched 1:1 with OverlayWindow.cs)
-        private static readonly SolidColorBrush BgOuterFrameBrush = BrushFromHex("#FF06080C");
-        private static readonly SolidColorBrush BgIslandBrush = BrushFromHex("#F8000000");
-        private static readonly SolidColorBrush BgChipBrush = BrushFromHex("#E6000000");
+        private static readonly SolidColorBrush BgOuterFrameBrush = BrushFromHex("#FF0B0D11");
+        private static readonly SolidColorBrush BgIslandBrush = BrushFromHex("#F60F1217");
+        private static readonly SolidColorBrush BgChipBrush = BrushFromHex("#EE0F1217");
         private static readonly SolidColorBrush BgPopoverItemBrush = BrushFromHex("#0DFFFFFF");
         private static readonly SolidColorBrush BgPopoverHoverBrush = BrushFromHex("#1FFFFFFF");
         private static readonly SolidColorBrush BgRowHoverBrush = BrushFromHex("#0EFFFFFF");
@@ -32,15 +32,15 @@ namespace TarkovOverlay
         private static readonly SolidColorBrush BgPillStandbyBrush = BrushFromHex("#16FFFFFF");
         private static readonly SolidColorBrush BgSearchBrush = BrushFromHex("#10FFFFFF");
 
-        private static readonly SolidColorBrush DividerHairlineBrush = BrushFromHex("#24FFFFFF");
-        private static readonly SolidColorBrush RowHairlineBrush = BrushFromHex("#18FFFFFF");
+        private static readonly SolidColorBrush DividerHairlineBrush = BrushFromHex("#1AFFFFFF");
+        private static readonly SolidColorBrush RowHairlineBrush = BrushFromHex("#12FFFFFF");
         private static readonly SolidColorBrush GrabberPillBrush = BrushFromHex("#44FFFFFF");
 
-        private static readonly SolidColorBrush BorderStandbyBrush = BrushFromHex("#30FFFFFF");
-        private static readonly SolidColorBrush BorderChipBrush = BrushFromHex("#24FFFFFF");
-        private static readonly SolidColorBrush BorderYellowBrush = BrushFromHex("#CCFFD60A");
-        private static readonly SolidColorBrush BorderGreenLiveBrush = BrushFromHex("#AA30D158");
-        private static readonly SolidColorBrush BorderGreenNotchBrush = BrushFromHex("#CC30D158");
+        private static readonly SolidColorBrush BorderStandbyBrush = BrushFromHex("#24FFFFFF");
+        private static readonly SolidColorBrush BorderChipBrush = BrushFromHex("#1EFFFFFF");
+        private static readonly SolidColorBrush BorderYellowBrush = BrushFromHex("#90FFD60A");
+        private static readonly SolidColorBrush BorderGreenLiveBrush = BrushFromHex("#7030D158");
+        private static readonly SolidColorBrush BorderGreenNotchBrush = BrushFromHex("#9030D158");
         private static readonly SolidColorBrush BorderGreenFlashBrush = BrushFromHex("#FF30D158");
         private static readonly SolidColorBrush BorderPurpleBrush = BrushFromHex("#CCBF5AF2");
 
@@ -53,10 +53,13 @@ namespace TarkovOverlay
         private static readonly SolidColorBrush ApplePurpleBrush = BrushFromHex("#FFBF5AF2");
         private static readonly SolidColorBrush AppleBlueBrush = BrushFromHex("#FF5AC8FA");
 
+        private static readonly SolidColorBrush BgLabelBrush = BrushFromHex("#EE0F1217");  // Names on the map
+        private static readonly SolidColorBrush BgPickedBrush = BrushFromHex("#24FFD60A"); // The chosen filter
+
         private static readonly SolidColorBrush TextPrimaryBrush = BrushFromHex("#FFFFFFFF");
-        private static readonly SolidColorBrush TextSecondaryBrush = BrushFromHex("#FFAEAEB2");
-        private static readonly SolidColorBrush TextMutedBrush = BrushFromHex("#FF8E8E93");
-        private static readonly SolidColorBrush TextOffBrush = BrushFromHex("#FF636366");
+        private static readonly SolidColorBrush TextSecondaryBrush = BrushFromHex("#FFB8BBC4");
+        private static readonly SolidColorBrush TextMutedBrush = BrushFromHex("#FF969AA5");
+        private static readonly SolidColorBrush TextOffBrush = BrushFromHex("#FF70747E");
 
         private const double ShellShadowMargin = 16.0;
         private const double CanvasTopSafePad = 66.0;
@@ -165,6 +168,7 @@ namespace TarkovOverlay
         private DropShadowEffect _notchDotGlow;
         private Button _mapDropdownBtn;
         private TextBlock _mapDropdownLabel;
+        private Border _zoomChip;
         private Button _lockChipBtn;
         private TextBlock _notchThreatText;
         private TextBlock _notchSubLeftText;
@@ -275,7 +279,16 @@ namespace TarkovOverlay
             };
         }
 
+        private static System.Collections.Concurrent.ConcurrentDictionary<string, SolidColorBrush> _brushes;
+
         private static SolidColorBrush BrushFromHex(string hex)
+        {
+            // Made on first use: the colours above are filled in before other static fields would be
+            if (_brushes == null) System.Threading.Interlocked.CompareExchange(ref _brushes, new System.Collections.Concurrent.ConcurrentDictionary<string, SolidColorBrush>(), null);
+            return _brushes.GetOrAdd(hex, MakeBrush);
+        }
+
+        private static SolidColorBrush MakeBrush(string hex)
         {
             Color color = (Color)ColorConverter.ConvertFromString(hex);
             SolidColorBrush b = new SolidColorBrush(color);
@@ -950,7 +963,7 @@ namespace TarkovOverlay
                 BorderThickness = new Thickness(1.25),
                 CornerRadius = new CornerRadius(22),
                 Padding = new Thickness(16, 8, 16, 8),
-                MinWidth = 360,
+                MinWidth = 340,
                 MaxWidth = 460,
                 VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -975,7 +988,7 @@ namespace TarkovOverlay
 
             _notchThreatText = new TextBlock
             {
-                Text = "STANDBY",
+                Text = "Not in raid",
                 FontSize = 13,
                 FontWeight = FontWeights.Bold,
                 Foreground = TextMutedBrush,
@@ -1011,13 +1024,18 @@ namespace TarkovOverlay
 
             _mapDropdownLabel = new TextBlock
             {
-                Text = "Customs ▾",
+                Text = "Customs",
                 FontSize = 13.5,
                 FontWeight = FontWeights.Bold,
                 Foreground = TextPrimaryBrush,
                 VerticalAlignment = VerticalAlignment.Center
             };
-            _mapDropdownBtn = CreateFlatButton(_mapDropdownLabel, new Thickness(2, 0, 4, 0), 8);
+            StackPanel mapName = new StackPanel { Orientation = Orientation.Horizontal };
+            mapName.Children.Add(_mapDropdownLabel);
+            GlyphText mapArrow = new GlyphText { Text = "▾", Margin = new Thickness(3, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Documents.TextElement.SetForeground(mapArrow, TextSecondaryBrush);
+            mapName.Children.Add(mapArrow);
+            _mapDropdownBtn = CreateFlatButton(mapName, new Thickness(2, 0, 4, 0), 8);
             _mapDropdownBtn.ToolTip = "Click to switch Tarkov map";
             _mapDropdownBtn.Click += delegate(object s, RoutedEventArgs e)
             {
@@ -1026,7 +1044,7 @@ namespace TarkovOverlay
             };
             leftRow1.Children.Add(_mapDropdownBtn);
 
-            _lockChipBtn = CreateChipPillButton("AUTO", 9.0);
+            _lockChipBtn = CreateChipPillButton("Auto", 9.5);
             _lockChipBtn.Margin = new Thickness(6, 0, 0, 0);
             _lockChipBtn.VerticalAlignment = VerticalAlignment.Center;
             _lockChipBtn.ToolTip = "Locks the current map during your raid so moving mid-raid never switches maps. Click to toggle AUTO.";
@@ -1193,15 +1211,15 @@ namespace TarkovOverlay
 
             sp.Children.Add(CreateVerticalHairline(7));
 
-            _autoDeleteBtn = CreateInlineTextButton(_state.AutoDeleteScreenshots ? "Del:ON" : "Del:OFF", 10, FontWeights.SemiBold);
-            _autoDeleteBtn.Foreground = _state.AutoDeleteScreenshots ? AppleYellowBrush : TextSecondaryBrush;
+            _autoDeleteBtn = CreateInlineTextButton((_state.AutoDeleteScreenshots ? "●" : "○") + " Auto-delete", 10, FontWeights.SemiBold);
+            _autoDeleteBtn.Foreground = _state.AutoDeleteScreenshots ? AppleGreenBrush : TextMutedBrush;
             _autoDeleteBtn.ToolTip = "Delete new Tarkov screenshots taken in a raid after reading them. Ones taken in the menus, such as your stash, are kept";
             _autoDeleteBtn.Click += delegate
             {
                 _state.AutoDeleteScreenshots = !_state.AutoDeleteScreenshots;
                 StateStore.Save(_state);
-                _autoDeleteBtn.Content = _state.AutoDeleteScreenshots ? "Del:ON" : "Del:OFF";
-                _autoDeleteBtn.Foreground = _state.AutoDeleteScreenshots ? AppleYellowBrush : TextSecondaryBrush;
+                _autoDeleteBtn.Content = (_state.AutoDeleteScreenshots ? "●" : "○") + " Auto-delete";
+                _autoDeleteBtn.Foreground = _state.AutoDeleteScreenshots ? AppleGreenBrush : TextMutedBrush;
                 Action<bool> handler = AutoDeleteChanged;
                 if (handler != null) handler(_state.AutoDeleteScreenshots);
             };
@@ -1233,7 +1251,7 @@ namespace TarkovOverlay
                 BorderThickness = new Thickness(1.0),
                 CornerRadius = new CornerRadius(14),
                 Height = 28,
-                Padding = new Thickness(9, 0, 9, 0),
+                Padding = new Thickness(5, 0, 5, 0),
                 VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Margin = new Thickness(0, 12, 12, 0),
@@ -1263,7 +1281,6 @@ namespace TarkovOverlay
             };
             sp.Children.Add(_layerTasksBtn);
 
-            sp.Children.Add(CreateVerticalHairline(3));
 
             _layerBossesBtn = CreateInlineTextButton("Boss", 10, FontWeights.SemiBold);
             _layerBossesBtn.ToolTip = "Toggle Boss spawn zones";
@@ -1275,7 +1292,6 @@ namespace TarkovOverlay
             };
             sp.Children.Add(_layerBossesBtn);
 
-            sp.Children.Add(CreateVerticalHairline(3));
 
             _layerHazardsBtn = CreateInlineTextButton("Mines", 10, FontWeights.SemiBold);
             _layerHazardsBtn.ToolTip = "Toggle Minefield & Sniper border hazards";
@@ -1287,7 +1303,6 @@ namespace TarkovOverlay
             };
             sp.Children.Add(_layerHazardsBtn);
 
-            sp.Children.Add(CreateVerticalHairline(3));
 
             _layerUnBtn = CreateInlineTextButton("UN", 10, FontWeights.SemiBold);
             _layerUnBtn.ToolTip = "Show where UN soldiers can appear (PvP season only)";
@@ -1299,8 +1314,6 @@ namespace TarkovOverlay
             };
             sp.Children.Add(_layerUnBtn);
 
-            FrameworkElement keysDivider = CreateVerticalHairline(3);
-            sp.Children.Add(keysDivider);
 
             _layerKeysBtn = CreateInlineTextButton("Keys", 10, FontWeights.SemiBold);
             _layerKeysBtn.ToolTip = "Show every locked door and car (purple = quest key). The Keys list is in the bottom drawer";
@@ -1312,22 +1325,29 @@ namespace TarkovOverlay
             };
             sp.Children.Add(_layerKeysBtn);
 
-            FrameworkElement lootDivider = CreateVerticalHairline(3);
-            sp.Children.Add(lootDivider);
             _layerLootBtn = CreateInlineTextButton("Loot", 10, FontWeights.SemiBold);
             _layerLootBtn.ToolTip = "Show loot containers. Choose the kinds in the Loot tab of the bottom drawer";
             _layerLootBtn.Click += delegate { ToggleLootLayer(); };
             sp.Children.Add(_layerLootBtn);
+            foreach (Button b in new Button[] { _layerTasksBtn, _layerBossesBtn, _layerHazardsBtn, _layerUnBtn, _layerKeysBtn, _layerLootBtn }) b.Padding = new Thickness(4.5, 2, 4.5, 3);
             SizeChanged += delegate
             {
-                // In narrow windows these buttons would push "Tasks" under the title; both lists stay in the drawer.
+                // In narrow windows Keys and Loot would push "Tasks" under the title; both lists stay in the drawer.
                 // Below 820 the whole window is drawn smaller instead (UpdateUiScale)
                 double drawnWidth = ActualWidth / Math.Min(1.0, Math.Min(ActualWidth / 820.0, ActualHeight / 480.0));
-                _layerKeysBtn.Visibility = keysDivider.Visibility = _layerLootBtn.Visibility = lootDivider.Visibility =
-                    drawnWidth < 915 ? Visibility.Collapsed : Visibility.Visible;
+                double inside = drawnWidth - 2 * ShellShadowMargin;
+                _layerKeysBtn.Visibility = _layerLootBtn.Visibility = Visibility.Visible;
+                chip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                if (chip.DesiredSize.Width + 6 > (inside - _topNotchBorder.MinWidth) / 2)
+                {
+                    _layerKeysBtn.Visibility = _layerLootBtn.Visibility = Visibility.Collapsed;
+                    chip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                }
+                // The title ends where the buttons begin
+                _topNotchBorder.MaxWidth = Math.Max(_topNotchBorder.MinWidth, Math.Min(460, inside - 2 * (chip.DesiredSize.Width + 6)));
             };
 
-            sp.Children.Add(CreateVerticalHairline(3));
+            sp.Children.Add(CreateVerticalHairline(4));
 
             Button minimizeBtn = CreateInlineTextButton("–", 12, FontWeights.Bold);
             minimizeBtn.Foreground = TextSecondaryBrush;
@@ -1335,8 +1355,6 @@ namespace TarkovOverlay
             minimizeBtn.ToolTip = "Minimize to the taskbar";
             minimizeBtn.Click += delegate { WindowState = WindowState.Minimized; };
             sp.Children.Add(minimizeBtn);
-
-            sp.Children.Add(CreateVerticalHairline(3));
 
             Button hideBtn = CreateInlineTextButton("×", 12, FontWeights.Bold);
             hideBtn.Foreground = TextSecondaryBrush;
@@ -1351,10 +1369,17 @@ namespace TarkovOverlay
         }
 
         // Below this size the buttons would overlap, so everything shrinks together instead
+        private const double SheetHeight = 350.0; // The open drawer; more in tall windows
+
         private void UpdateUiScale()
         {
             if (_rootShell == null) return;
             double k = Math.Min(1.0, Math.Min(ActualWidth / 820.0, ActualHeight / 480.0));
+            if (k > 0)
+            {
+                _expandedSheetGrid.MaxHeight = Math.Max(SheetHeight, Math.Round(ActualHeight / k * 0.45));
+                _listScroller.MaxHeight = _expandedSheetGrid.MaxHeight - 60;
+            }
             ScaleTransform current = _rootShell.LayoutTransform as ScaleTransform;
             if (k <= 0 || Math.Abs((current != null ? current.ScaleX : 1.0) - k) < 0.001) return;
             _rootShell.LayoutTransform = new ScaleTransform(k, k);
@@ -1500,13 +1525,14 @@ namespace TarkovOverlay
                 sp.Children.Add(b);
             }
             chip.Child = sp;
+            _zoomChip = chip;
             return chip;
         }
 
         public void RefreshPriceButton()
         {
             if (_pricesBtn == null) return;
-            _pricesBtn.Content = _state.HoverPricesEnabled ? "Prices:ON" : "Prices:OFF";
+            _pricesBtn.Content = (_state.HoverPricesEnabled ? "●" : "○") + " Prices";
             _pricesBtn.Foreground = _state.HoverPricesEnabled ? AppleGreenBrush : TextSecondaryBrush;
         }
 
@@ -1718,7 +1744,7 @@ namespace TarkovOverlay
             // Row 3: Expanded Sheet State (MaxHeight=350 inside the same #F8000000 CornerRadius=22 dock)
             _expandedSheetGrid = new Grid
             {
-                MaxHeight = 350,
+                MaxHeight = SheetHeight,
                 Visibility = Visibility.Collapsed
             };
             _expandedSheetGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 0: Hairline
@@ -1736,9 +1762,9 @@ namespace TarkovOverlay
 
             // Extract inline text filters: This raid (once read) · PMC · Scav · All
             _extractFilterPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            _scavExtractsBtn = CreateInlineTextButton("Scav on map: ON", 10.5, FontWeights.SemiBold);
+            _scavExtractsBtn = CreateFilterButton("Scav on map: ON");
             _scavExtractsBtn.ToolTip = "Show Scav extracts on the map too. The closest extract and routes leave them out";
-            _scavExtractsBtn.Margin = new Thickness(0, 0, 14, 0);
+            _scavExtractsBtn.Margin = new Thickness(0, 0, 10, 0);
             _scavExtractsBtn.Click += delegate
             {
                 _state.ScavExtractsOnMap = !_state.ScavExtractsOnMap;
@@ -1755,9 +1781,8 @@ namespace TarkovOverlay
             };
             for (int i = 0; i < exFilters.Length; i++)
             {
-                if (i > 0) _extractFilterPanel.Children.Add(CreateInlineDot());
                 string captured = exFilters[i][0];
-                Button fb = CreateInlineTextButton(exFilters[i][1], 10.5, FontWeights.SemiBold);
+                Button fb = CreateFilterButton(exFilters[i][1]);
                 fb.Click += delegate { _extractFilter = captured; RefreshMapAndLists(); };
                 _extractFilterButtons[captured] = fb;
                 _extractFilterPanel.Children.Add(fb);
@@ -1766,7 +1791,7 @@ namespace TarkovOverlay
 
             // Task inline text filters: All · Quest Items · ★ Pinned
             _taskFilterPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
-            _taskMapsBtn = CreateInlineTextButton("All maps", 10.5, FontWeights.SemiBold);
+            _taskMapsBtn = CreateFilterButton("All maps");
             _taskMapsBtn.Click += delegate
             {
                 _state.TasksAllMaps = !_state.TasksAllMaps;
@@ -1774,7 +1799,7 @@ namespace TarkovOverlay
                 RefreshMapAndLists();
             };
             _taskFilterPanel.Children.Add(_taskMapsBtn);
-            _taskFilterPanel.Children.Add(CreateVerticalHairline(8));
+            _taskFilterPanel.Children.Add(CreateVerticalHairline(4));
             string[][] tFilters = new string[][]
             {
                 new string[] { "todo", "To do" },
@@ -1785,9 +1810,8 @@ namespace TarkovOverlay
             };
             for (int i = 0; i < tFilters.Length; i++)
             {
-                if (i > 0) _taskFilterPanel.Children.Add(CreateInlineDot());
                 string captured = tFilters[i][0];
-                Button tb = CreateInlineTextButton(tFilters[i][1], 10.5, FontWeights.SemiBold);
+                Button tb = CreateFilterButton(tFilters[i][1]);
                 tb.Click += delegate { _taskFilter = captured; RefreshMapAndLists(); };
                 _taskFilterButtons[captured] = tb;
                 _taskFilterPanel.Children.Add(tb);
@@ -1798,8 +1822,7 @@ namespace TarkovOverlay
             foreach (string which in new string[] { "all", "quest" })
             {
                 string captured = which;
-                if (which == "quest") _keyFilterPanel.Children.Add(CreateInlineDot());
-                Button kb = CreateInlineTextButton(which == "all" ? "All" : "Quest keys", 10.5, FontWeights.SemiBold);
+                Button kb = CreateFilterButton(which == "all" ? "All" : "Quest keys");
                 kb.Click += delegate { _keyFilter = captured; RefreshMapAndLists(); };
                 _keyFilterButtons[which] = kb;
                 _keyFilterPanel.Children.Add(kb);
@@ -1807,9 +1830,9 @@ namespace TarkovOverlay
             sheetRight.Children.Add(_keyFilterPanel);
 
             _lootPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
-            _lootToggleBtn = CreateInlineTextButton("On map: OFF", 10.5, FontWeights.SemiBold);
+            _lootToggleBtn = CreateFilterButton("On map: OFF");
             _lootToggleBtn.Click += delegate { ToggleLootLayer(); };
-            _lootNearBtn = CreateInlineTextButton("Near me: ON", 10.5, FontWeights.SemiBold);
+            _lootNearBtn = CreateFilterButton("Near me: ON");
             _lootNearBtn.ToolTip = "After a raid screenshot, show every kind of loot in the part of the map you are zoomed in on";
             _lootNearBtn.Click += delegate
             {
@@ -1818,10 +1841,8 @@ namespace TarkovOverlay
                 RefreshMapAndLists();
             };
             _lootPanel.Children.Add(_lootNearBtn);
-            _lootPanel.Children.Add(CreateInlineDot());
             _lootPanel.Children.Add(_lootToggleBtn);
-            _lootPanel.Children.Add(CreateInlineDot());
-            Button lootAll = CreateInlineTextButton("All", 10.5, FontWeights.SemiBold);
+            Button lootAll = CreateFilterButton("All");
             lootAll.Click += delegate
             {
                 List<string> types = new List<string>(_state.LootTypes);
@@ -1829,8 +1850,7 @@ namespace TarkovOverlay
                 SetLootTypes(types);
             };
             _lootPanel.Children.Add(lootAll);
-            _lootPanel.Children.Add(CreateInlineDot());
-            Button lootNone = CreateInlineTextButton("None", 10.5, FontWeights.SemiBold);
+            Button lootNone = CreateFilterButton("None");
             lootNone.Click += delegate { SetLootTypes(new List<string>()); };
             _lootPanel.Children.Add(lootNone);
             sheetRight.Children.Add(_lootPanel);
@@ -1859,7 +1879,7 @@ namespace TarkovOverlay
             leftTabs.Children.Add(_tabExtractsBtn);
 
             _tabTasksBtn = CreateTabButton("★ Tasks (0)", out _tabTasksText, out _tabTasksUnderline);
-            _tabTasksBtn.Margin = new Thickness(16, 0, 0, 0);
+            _tabTasksBtn.Margin = new Thickness(13, 0, 0, 0);
             _tabTasksBtn.Click += delegate
             {
                 OpenBottomTab("tasks");
@@ -1867,7 +1887,7 @@ namespace TarkovOverlay
             leftTabs.Children.Add(_tabTasksBtn);
 
             _tabKeysBtn = CreateTabButton("Keys (0)", out _tabKeysText, out _tabKeysUnderline);
-            _tabKeysBtn.Margin = new Thickness(16, 0, 0, 0);
+            _tabKeysBtn.Margin = new Thickness(13, 0, 0, 0);
             _tabKeysBtn.Click += delegate
             {
                 OpenBottomTab("keys");
@@ -1875,7 +1895,7 @@ namespace TarkovOverlay
             leftTabs.Children.Add(_tabKeysBtn);
 
             _tabLootBtn = CreateTabButton("Loot", out _tabLootText, out _tabLootUnderline);
-            _tabLootBtn.Margin = new Thickness(16, 0, 0, 0);
+            _tabLootBtn.Margin = new Thickness(13, 0, 0, 0);
             _tabLootBtn.Click += delegate
             {
                 OpenBottomTab("loot");
@@ -1978,7 +1998,7 @@ namespace TarkovOverlay
             // 2.3 Scrollable Flat Hairline-Separated Rows
             ScrollViewer scroller = _listScroller = new ScrollViewer
             {
-                MaxHeight = 290,
+                MaxHeight = SheetHeight - 60,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 Padding = new Thickness(0, 0, 4, 0)
@@ -2093,7 +2113,7 @@ namespace TarkovOverlay
                 DockPanel rowDock = new DockPanel();
                 TextBlock metaCount = new TextBlock
                 {
-                    Text = string.Format("{0}q", m.TaskCount),
+                    Text = CountText(m.TaskCount, "task"),
                     FontSize = 9,
                     Foreground = TextMutedBrush,
                     VerticalAlignment = VerticalAlignment.Center,
@@ -2163,33 +2183,33 @@ namespace TarkovOverlay
         {
             if (_lockChipBtn != null)
             {
-                _lockChipBtn.Content = _mapLocked ? "LOCKED" : "AUTO";
+                _lockChipBtn.Content = _mapLocked ? "Locked" : "Auto";
                 _lockChipBtn.Foreground = _mapLocked ? AppleGreenBrush : TextSecondaryBrush;
                 _lockChipBtn.Background = _mapLocked ? BgPillLiveBrush : BgPillStandbyBrush;
                 _lockChipBtn.BorderBrush = _mapLocked ? BorderGreenLiveBrush : BorderChipBrush;
             }
             if (_autoDeleteBtn != null)
             {
-                _autoDeleteBtn.Content = _state.AutoDeleteScreenshots ? "Del:ON" : "Del:OFF";
-                _autoDeleteBtn.Foreground = _state.AutoDeleteScreenshots ? AppleYellowBrush : TextSecondaryBrush;
+                _autoDeleteBtn.Content = (_state.AutoDeleteScreenshots ? "●" : "○") + " Auto-delete";
+                _autoDeleteBtn.Foreground = _state.AutoDeleteScreenshots ? AppleGreenBrush : TextMutedBrush;
             }
             RefreshPriceButton();
             if (_layerTasksBtn != null)
             {
-                _layerTasksBtn.Foreground = _showTasksLayer ? ApplePurpleBrush : TextOffBrush;
+                SetLayer(_layerTasksBtn, _showTasksLayer, ApplePurpleBrush);
             }
             if (_layerBossesBtn != null)
             {
-                _layerBossesBtn.Foreground = _showBossesLayer ? AppleRedBrush : TextOffBrush;
+                SetLayer(_layerBossesBtn, _showBossesLayer, AppleRedBrush);
             }
             if (_layerHazardsBtn != null)
             {
-                _layerHazardsBtn.Foreground = _showHazardsLayer ? AppleOrangeBrush : TextOffBrush;
+                SetLayer(_layerHazardsBtn, _showHazardsLayer, AppleOrangeBrush);
             }
 
             if (_layerKeysBtn != null)
             {
-                _layerKeysBtn.Foreground = _showKeysLayer ? AppleYellowBrush : TextOffBrush;
+                SetLayer(_layerKeysBtn, _showKeysLayer, AppleYellowBrush);
             }
 
             bool onTasksTab = (_activeBottomTab == "tasks");
@@ -2202,32 +2222,29 @@ namespace TarkovOverlay
             RefreshItemsTab(onItemsTab);
             RefreshStashTab(onStashTab);
             RefreshLegend();
-            if (_layerUnBtn != null) _layerUnBtn.Foreground = _showUnLayer ? AppleBlueBrush : TextOffBrush;
-            if (_layerLootBtn != null) _layerLootBtn.Foreground = _showLootLayer ? LootGoldBrush : TextOffBrush;
+            SetLayer(_layerUnBtn, _showUnLayer, AppleBlueBrush);
+            SetLayer(_layerLootBtn, _showLootLayer, LootGoldBrush);
             if (_tabLootText != null)
             {
                 _tabLootText.Foreground = onLootTab ? TextPrimaryBrush : TextMutedBrush;
-                _tabLootText.FontWeight = onLootTab ? FontWeights.Bold : FontWeights.SemiBold;
-                _tabLootUnderline.Background = onLootTab ? LootGoldBrush : Brushes.Transparent;
+                _tabLootUnderline.Background = onLootTab ? AppleYellowBrush : Brushes.Transparent;
                 _lootPanel.Visibility = onLootTab ? Visibility.Visible : Visibility.Collapsed;
                 _lootNearBtn.Content = _state.LootNearMe ? "Near me: ON" : "Near me: OFF";
-                _lootNearBtn.Foreground = _state.LootNearMe ? LootGoldBrush : TextMutedBrush;
+                SetPicked(_lootNearBtn, _state.LootNearMe);
                 _lootToggleBtn.Content = _showLootLayer ? "On map: ON" : "On map: OFF";
-                _lootToggleBtn.Foreground = _showLootLayer ? LootGoldBrush : TextMutedBrush;
+                SetPicked(_lootToggleBtn, _showLootLayer);
             }
             if (_tabKeysText != null)
             {
                 _tabKeysText.Text = string.Format("Keys ({0})", _activeMap != null ? _activeMap.Keys.Count : 0);
                 _tabKeysText.Foreground = onKeysTab ? TextPrimaryBrush : TextMutedBrush;
-                _tabKeysText.FontWeight = onKeysTab ? FontWeights.Bold : FontWeights.SemiBold;
                 _tabKeysUnderline.Background = onKeysTab ? AppleYellowBrush : Brushes.Transparent;
             }
             if (_keyFilterPanel != null) _keyFilterPanel.Visibility = onKeysTab ? Visibility.Visible : Visibility.Collapsed;
             foreach (KeyValuePair<string, Button> kv in _keyFilterButtons)
             {
                 bool active = kv.Key == _keyFilter;
-                kv.Value.Foreground = active ? AppleYellowBrush : TextMutedBrush;
-                kv.Value.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
+                SetPicked(kv.Value, active);
             }
             if (_taskSearchBox != null && (onTasksTab || onKeysTab || onItemsTab || onStashTab))
             {
@@ -2248,15 +2265,13 @@ namespace TarkovOverlay
             {
                 _tabExtractsText.Text = string.Format("Extracts ({0})", exCount);
                 _tabExtractsText.Foreground = onExtractsTab ? TextPrimaryBrush : TextMutedBrush;
-                _tabExtractsText.FontWeight = onExtractsTab ? FontWeights.Bold : FontWeights.SemiBold;
                 _tabExtractsUnderline.Background = onExtractsTab ? AppleYellowBrush : Brushes.Transparent;
             }
             if (_tabTasksText != null)
             {
                 _tabTasksText.Text = string.Format("★ Tasks ({0})", taskCount);
                 _tabTasksText.Foreground = onTasksTab ? TextPrimaryBrush : TextMutedBrush;
-                _tabTasksText.FontWeight = onTasksTab ? FontWeights.Bold : FontWeights.SemiBold;
-                _tabTasksUnderline.Background = onTasksTab ? ApplePurpleBrush : Brushes.Transparent;
+                _tabTasksUnderline.Background = onTasksTab ? AppleYellowBrush : Brushes.Transparent;
             }
 
             if (_extractFilterPanel != null) _extractFilterPanel.Visibility = onExtractsTab ? Visibility.Visible : Visibility.Collapsed;
@@ -2266,7 +2281,7 @@ namespace TarkovOverlay
             if (_scavExtractsBtn != null)
             {
                 _scavExtractsBtn.Content = _state.ScavExtractsOnMap ? "Scav on map: ON" : "Scav on map: OFF";
-                _scavExtractsBtn.Foreground = _state.ScavExtractsOnMap ? AppleCyanBrush : TextMutedBrush;
+                SetPicked(_scavExtractsBtn, _state.ScavExtractsOnMap);
             }
             foreach (KeyValuePair<string, Button> kv in _extractFilterButtons)
             {
@@ -2278,20 +2293,18 @@ namespace TarkovOverlay
                         : string.Format("This raid ({0} of {1} read)", _raidExtracts.Extracts.Count, _raidExtracts.Listed);
                 }
                 bool active = kv.Key == (_extractFilter == "raid" && !HasRaidExtracts() ? "pmc" : _extractFilter);
-                kv.Value.Foreground = active ? AppleYellowBrush : TextMutedBrush;
-                kv.Value.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
+                SetPicked(kv.Value, active);
             }
             if (_taskMapsBtn != null)
             {
                 _taskMapsBtn.Content = _state.TasksAllMaps ? "All maps" : "This map";
-                _taskMapsBtn.Foreground = _state.TasksAllMaps ? AppleGreenBrush : AppleYellowBrush;
+                _taskMapsBtn.Foreground = TextPrimaryBrush;
                 _taskMapsBtn.ToolTip = _state.TasksAllMaps ? "The list has the quests of every map, those of the open map first.\nClick to list only the open map." : "The list has only the quests of the open map.\nClick to list every map.";
             }
             foreach (KeyValuePair<string, Button> kv in _taskFilterButtons)
             {
                 bool active = kv.Key == _taskFilter;
-                kv.Value.Foreground = active ? ApplePurpleBrush : TextMutedBrush;
-                kv.Value.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
+                SetPicked(kv.Value, active);
             }
         }
 
@@ -2323,7 +2336,7 @@ namespace TarkovOverlay
 
             if (_mapDropdownLabel != null)
             {
-                _mapDropdownLabel.Text = _activeMap.Name + " ▾";
+                _mapDropdownLabel.Text = _activeMap.Name;
             }
 
             // Bottom Dock border highlight when routing
@@ -2374,16 +2387,16 @@ namespace TarkovOverlay
 
                 if (onLiveMap)
                 {
-                    _notchThreatText.Text = _mapLocked ? "LOCKED" : "LIVE";
+                    _notchThreatText.Text = "In raid";
                     _notchThreatText.Foreground = AppleGreenBrush;
                     _notchSubLeftText.Text = "Raid loaded · Press screenshot key";
                     _notchSubLeftText.Foreground = AppleGreenBrush;
                 }
                 else
                 {
-                    _notchThreatText.Text = "STANDBY";
+                    _notchThreatText.Text = "Not in raid";
                     _notchThreatText.Foreground = TextMutedBrush;
-                    _notchSubLeftText.Text = "Preview · Screenshot to pin spawn";
+                    _notchSubLeftText.Text = "Screenshot in a raid to see yourself";
                     _notchSubLeftText.Foreground = TextSecondaryBrush;
                 }
 
@@ -2439,7 +2452,7 @@ namespace TarkovOverlay
             }
             else
             {
-                _notchThreatText.Text = _mapLocked ? "LOCKED" : "LIVE";
+                _notchThreatText.Text = "In raid";
                 _notchThreatText.Foreground = AppleGreenBrush;
             }
 
@@ -2831,7 +2844,7 @@ namespace TarkovOverlay
                         Child = new TextBlock
                         {
                             Text = labelText,
-                            FontSize = (cl.HasSelected || cl.HasPinned) ? 9.5 : 8.0,
+                            FontSize = (cl.HasSelected || cl.HasPinned) ? 10.5 : 9,
                             FontWeight = FontWeights.Bold,
                             Foreground = badgeFg
                         }
@@ -2845,7 +2858,7 @@ namespace TarkovOverlay
                         _activeBottomTab = "tasks";
                         RefreshMapAndLists();
                     };
-                    pin.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    MeasureLabel(pin);
                     Canvas.SetLeft(pin, p.X - pin.DesiredSize.Width * 0.5);
                     Canvas.SetTop(pin, p.Y - pin.DesiredSize.Height * 0.5);
                     _mapCanvas.Children.Add(pin);
@@ -2861,7 +2874,7 @@ namespace TarkovOverlay
 
                         Border tLbl = new Border
                         {
-                            Background = BrushFromHex("#EC000000"),
+                            Background = BgLabelBrush,
                             BorderBrush = cl.HasQuestItem ? AppleYellowBrush : ApplePurpleBrush,
                             BorderThickness = new Thickness(1.0),
                             CornerRadius = new CornerRadius(6),
@@ -2870,12 +2883,12 @@ namespace TarkovOverlay
                             Child = new TextBlock
                             {
                                 Text = title,
-                                FontSize = 8.5,
+                                FontSize = 9.5,
                                 FontWeight = FontWeights.Bold,
                                 Foreground = cl.HasQuestItem ? AppleYellowBrush : BrushFromHex("#FFE5B8FF")
                             }
                         };
-                        tLbl.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                        MeasureLabel(tLbl);
                         double lx = Math.Max(10, Math.Min(cw - tLbl.DesiredSize.Width - 10, p.X + 9));
                         double ly = Math.Max(topPad + 2, Math.Min(ch - bottomPad - 18, p.Y - 11));
                         Canvas.SetLeft(tLbl, lx);
@@ -2920,12 +2933,12 @@ namespace TarkovOverlay
                         Child = new TextBlock
                         {
                             Text = string.Format("{0} {1:0}%", bz.BossName, bz.SpawnChance * 100.0),
-                            FontSize = 7.5,
+                            FontSize = 8.5,
                             FontWeight = FontWeights.Bold,
                             Foreground = BrushFromHex("#FFFF6961")
                         }
                     };
-                    bTag.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    MeasureLabel(bTag);
                     Canvas.SetLeft(bTag, Math.Max(10, Math.Min(cw - bTag.DesiredSize.Width - 10, p.X - bTag.DesiredSize.Width * 0.5)));
                     Canvas.SetTop(bTag, Math.Max(topPad + 2, Math.Min(ch - bottomPad - 16, p.Y + 11)));
                     _mapCanvas.Children.Add(bTag);
@@ -2982,11 +2995,11 @@ namespace TarkovOverlay
             AddScavExtracts(visibleExtracts);
             HashSet<string> labeledNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             // Names keep clear of each other where they can
-            List<Rect> labels = new List<Rect>();
+            List<Rect> chips = ChipPlaces(), labels = new List<Rect>(chips);
             if (_extractFilter != "scav") foreach (MapExtractPoint t in _activeMap.Transits)
             {
                 Point at = toCanvas(t.X, t.Z);
-                labels.Add(new Rect(Math.Min(at.X, cw - 10 - 5.4 * t.Name.Length) - 6, at.Y - 9, 5.4 * t.Name.Length + 24, 18));
+                labels.Add(new Rect(Math.Min(at.X, cw - 10 - 5.7 * t.Name.Length) - 6, at.Y - 9, 5.7 * t.Name.Length + 24, 18));
             }
 
             foreach (MapExtractPoint ex in visibleExtracts)
@@ -3028,7 +3041,7 @@ namespace TarkovOverlay
                 {
                     TextBlock label = new TextBlock
                     {
-                        FontSize = isSel ? 9.5 : 8.0,
+                        FontSize = isSel ? 10.5 : 9,
                         FontWeight = isSel ? FontWeights.Bold : FontWeights.SemiBold,
                         Foreground = isSel ? Brushes.White : color
                     };
@@ -3042,7 +3055,7 @@ namespace TarkovOverlay
                     if (needs.Length > 0) label.Inlines.Add(new System.Windows.Documents.Run("  " + needs) { Foreground = AppleYellowBrush, FontWeight = FontWeights.Bold });
                     Border lblBox = new Border
                     {
-                        Background = isSel ? BrushFromHex("#EC000000") : BrushFromHex("#CC05070A"),
+                        Background = isSel ? BgLabelBrush : BrushFromHex("#D80F1217"),
                         BorderBrush = isSel ? AppleYellowBrush : BrushFromHex("#38FFFFFF"),
                         BorderThickness = new Thickness(isSel ? 1.0 : 0.6),
                         CornerRadius = new CornerRadius(5),
@@ -3051,17 +3064,36 @@ namespace TarkovOverlay
                         Opacity = notYours && !isSel ? 0.55 : side != 0 && !isSel ? 0.7 : 1,
                         Child = label
                     };
-                    lblBox.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    MeasureLabel(lblBox);
                     double lx = Math.Max(10, Math.Min(cw - lblBox.DesiredSize.Width - 10, p.X + 7));
                     double ly = Math.Max(topPad + 2, Math.Min(ch - bottomPad - 18, p.Y - 9));
                     double wide = lblBox.DesiredSize.Width, high = lblBox.DesiredSize.Height;
-                    foreach (Point o in new Point[] { new Point(lx, ly), new Point(p.X - 7 - wide, ly), new Point(lx, ly + 15), new Point(lx, ly - 15), new Point(p.X - 7 - wide, ly + 15), new Point(p.X - 7 - wide, ly - 15) })
+                    bool free = false;
+                    double left = p.X - 7 - wide, height = ly;
+                    foreach (double down in new double[] { 0, 16, -16, 21, -21, 34, -34 })
                     {
-                        Rect r = new Rect(o.X, o.Y, wide, high);
-                        if (o.X < 4 || o.X + wide > cw - 4 || labels.Exists(delegate(Rect l) { return l.IntersectsWith(r); })) continue;
-                        lx = o.X;
-                        ly = o.Y;
-                        break;
+                        foreach (double x in new double[] { lx, left })
+                        {
+                            Rect r = new Rect(x, height + down, wide, high);
+                            if (free || x < 8 || r.Y < topPad + 2 || x + wide > cw - 8 || labels.Exists(delegate(Rect l) { return l.IntersectsWith(r); })) continue;
+                            free = true;
+                            lx = r.X;
+                            ly = r.Y;
+                        }
+                        if (free) break;
+                    }
+                    // No free place: at least beside the buttons and the legend, not under them
+                    foreach (Rect chip in chips)
+                    {
+                        if (!chip.IntersectsWith(new Rect(lx, ly, wide, high))) continue;
+                        lx = chip.Left < cw / 2 ? chip.Right + 4 : Math.Max(10, chip.Left - wide - 4);
+                        foreach (double down in new double[] { 0, 16, -16, 32, -32 })
+                        {
+                            Rect r = new Rect(lx, ly + down, wide, high);
+                            if (labels.Exists(delegate(Rect l) { return l.IntersectsWith(r); })) continue;
+                            ly += down;
+                            break;
+                        }
                     }
                     labels.Add(new Rect(lx, ly, wide, high));
                     Canvas.SetLeft(lblBox, lx);
@@ -3167,7 +3199,7 @@ namespace TarkovOverlay
                     CornerRadius = new CornerRadius(6),
                     Padding = new Thickness(5, 1, 5, 1),
                     IsHitTestVisible = false,
-                    Child = new TextBlock { Text = "YOU", FontSize = 8.5, FontWeight = FontWeights.Bold, Foreground = Brushes.Black }
+                    Child = new TextBlock { Text = "YOU", FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = Brushes.Black }
                 };
                 Canvas.SetLeft(youBadge, pYou.X - 15);
                 Canvas.SetTop(youBadge, pYou.Y + 11);
@@ -3191,12 +3223,12 @@ namespace TarkovOverlay
                         Text = mapBmp == null || !floorMissing ? "Downloading " + _activeMap.Name + " map artwork (cached after first load)..."
                             : _floorFailed == floor ? "Could not download " + floor.Name + ". Click its button to try again."
                             : "Loading " + floor.Name + "...",
-                        FontSize = 11,
+                        FontSize = 12,
                         FontWeight = FontWeights.SemiBold,
                         Foreground = AppleYellowBrush
                     }
                 };
-                loadingPill.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                MeasureLabel(loadingPill);
                 Canvas.SetLeft(loadingPill, (cw - loadingPill.DesiredSize.Width) * 0.5);
                 Canvas.SetTop(loadingPill, Math.Max(topPad + 16, ch - bottomPad - loadingPill.DesiredSize.Height - 16));
                 _mapCanvas.Children.Add(loadingPill);
@@ -3377,7 +3409,7 @@ namespace TarkovOverlay
         private UIElement CreateQuestHeader()
         {
             DockPanel head = new DockPanel { Margin = new Thickness(8, 0, 8, 5) };
-            Button reset = CreateInlineTextButton("Reset", 10, FontWeights.SemiBold);
+            Button reset = CreateInlineTextButton("Reset", 11, FontWeights.SemiBold);
             reset.ToolTip = "Forget this character's quest progress and the items you marked, for example after a wipe";
             reset.Click += delegate
             {
@@ -3393,7 +3425,7 @@ namespace TarkovOverlay
             head.Children.Add(new TextBlock
             {
                 Text = string.Format("{0} character: {1} active, {2} finished, read from Tarkov's logs. Click + to put quests on one route, ○ to change a quest.", Quests.ProfileLabel, Quests.Count("active"), Quests.Count("done")),
-                FontSize = 10,
+                FontSize = 11,
                 Foreground = TextMutedBrush,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center
@@ -3481,7 +3513,7 @@ namespace TarkovOverlay
 
             Border label = new Border
             {
-                Background = BrushFromHex("#EC000000"),
+                Background = BgLabelBrush,
                 BorderBrush = color,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(6),
@@ -3490,7 +3522,7 @@ namespace TarkovOverlay
                 Tag = "line name",
                 Child = new TextBlock { Text = string.Format("{0} · {1:0}m", ex.Name, ExtractDistance(ex)), FontSize = 10, FontWeight = FontWeights.Bold, Foreground = color }
             };
-            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            MeasureLabel(label);
             double wide = label.DesiredSize.Width, high = label.DesiredSize.Height;
             Rect place = Rect.Empty;
             foreach (double part in new double[] { 0.5, 0.7, 0.35, 0.85 })
@@ -3521,11 +3553,31 @@ namespace TarkovOverlay
             }
         }
 
+        // With the font of the window, which a label only gets once it is on the map
+        private void MeasureLabel(FrameworkElement label)
+        {
+            System.Windows.Documents.TextElement.SetFontFamily(label, FontFamily);
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        }
+
+        // Where the floor and zoom buttons and the legend stand over the map
+        private List<Rect> ChipPlaces()
+        {
+            List<Rect> places = new List<Rect>();
+            foreach (FrameworkElement chip in new FrameworkElement[] { _floorChip, _zoomChip, _legend })
+            {
+                if (chip == null || chip.Visibility != Visibility.Visible || chip.ActualWidth < 1) continue;
+                Point at = chip.TranslatePoint(new Point(0, 0), _mapCanvas);
+                places.Add(new Rect(at.X, at.Y, chip.ActualWidth, chip.ActualHeight));
+            }
+            return places;
+        }
+
         private void AddMapLabel(string text, Brush border, Point p, double cw, double ch, double topPad, double bottomPad)
         {
             Border label = new Border
             {
-                Background = BrushFromHex("#EC000000"),
+                Background = BgLabelBrush,
                 BorderBrush = border,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(5),
@@ -3533,9 +3585,12 @@ namespace TarkovOverlay
                 IsHitTestVisible = false,
                 Child = new TextBlock { Text = text, FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White }
             };
-            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            Canvas.SetLeft(label, Math.Max(10, Math.Min(cw - label.DesiredSize.Width - 10, p.X + 9)));
-            Canvas.SetTop(label, Math.Max(topPad + 2, Math.Min(ch - bottomPad - 18, p.Y - 9)));
+            MeasureLabel(label);
+            Rect place = new Rect(Math.Max(10, Math.Min(cw - label.DesiredSize.Width - 10, p.X + 9)), Math.Max(topPad + 2, Math.Min(ch - bottomPad - 18, p.Y - 9)), label.DesiredSize.Width, label.DesiredSize.Height);
+            // Beside the floor and zoom buttons, not under them
+            foreach (Rect chip in ChipPlaces()) if (chip.Left > cw / 2 && chip.IntersectsWith(place)) place.X = Math.Max(10, chip.Left - place.Width - 4);
+            Canvas.SetLeft(label, place.X);
+            Canvas.SetTop(label, place.Y);
             _mapCanvas.Children.Add(label);
         }
 
@@ -3683,7 +3738,7 @@ namespace TarkovOverlay
                 BorderThickness = new Thickness(1.0),
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(9, 4, 9, 5),
-                MaxWidth = 190,
+                MaxWidth = 200,
                 VerticalAlignment = VerticalAlignment.Top,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(12, 46, 0, 0),
@@ -3833,13 +3888,13 @@ namespace TarkovOverlay
         {
             if (_activeMap.Loot.Count == 0)
             {
-                _bottomListPanel.Children.Add(new TextBlock { Text = "No loot data for " + _activeMap.Name + ".", FontSize = 11.5, Foreground = TextSecondaryBrush, Margin = new Thickness(8, 12, 8, 8) });
+                _bottomListPanel.Children.Add(new TextBlock { Text = "No loot data for " + _activeMap.Name + ".", FontSize = 12.5, Foreground = TextSecondaryBrush, Margin = new Thickness(8, 12, 8, 8) });
                 return;
             }
             _bottomListPanel.Children.Add(new TextBlock
             {
                 Text = "Click the kinds you want on the map. These are places where a container can be, not what is inside it. Most are missing in any one raid: a ground or barrel cache is there roughly 1 time in 10, a bag or box about 1 in 3 (older data from Interchange).",
-                FontSize = 10,
+                FontSize = 11,
                 Foreground = TextMutedBrush,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(8, 0, 8, 5)
@@ -3851,7 +3906,7 @@ namespace TarkovOverlay
                 bool on = _state.LootTypes.Contains(name);
                 StackPanel content = new StackPanel { Orientation = Orientation.Horizontal };
                 content.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = on ? LootBrush(name) : TextOffBrush, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
-                content.Children.Add(new TextBlock { Text = name + " (" + g.Points.Count + ")", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = on ? TextPrimaryBrush : TextMutedBrush });
+                content.Children.Add(new TextBlock { Text = name + " (" + g.Points.Count + ")", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = on ? TextPrimaryBrush : TextMutedBrush });
                 Border chip = new Border
                 {
                     Background = on ? BgRowHoverBrush : Brushes.Transparent,
@@ -3992,7 +4047,7 @@ namespace TarkovOverlay
                     if (!isSel) continue;
                     Border label = new Border
                     {
-                        Background = BrushFromHex("#EC000000"),
+                        Background = BgLabelBrush,
                         BorderBrush = color,
                         BorderThickness = new Thickness(1),
                         CornerRadius = new CornerRadius(5),
@@ -4000,7 +4055,7 @@ namespace TarkovOverlay
                         IsHitTestVisible = false,
                         Child = new TextBlock { Text = key.Name, FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = Brushes.White }
                     };
-                    label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    MeasureLabel(label);
                     Canvas.SetLeft(label, Math.Max(10, Math.Min(cw - label.DesiredSize.Width - 10, p.X + 10)));
                     Canvas.SetTop(label, Math.Max(topPad + 2, Math.Min(ch - bottomPad - 18, p.Y - 9)));
                     _mapCanvas.Children.Add(label);
@@ -4016,7 +4071,7 @@ namespace TarkovOverlay
                 _bottomListPanel.Children.Add(new TextBlock
                 {
                     Text = _activeMap.Keys.Count == 0 ? "No key data for " + _activeMap.Name + "." : "No matching keys on " + _activeMap.Name + ".",
-                    FontSize = 11.5,
+                    FontSize = 12.5,
                     Foreground = TextSecondaryBrush,
                     Margin = new Thickness(8, 12, 8, 8)
                 });
@@ -4051,7 +4106,7 @@ namespace TarkovOverlay
                     TextBlock right = new TextBlock
                     {
                         Text = LockDirectionText(ClosestLock(key)),
-                        FontSize = 11,
+                        FontSize = 12,
                         FontWeight = FontWeights.SemiBold,
                         Foreground = TextSecondaryBrush,
                         Margin = new Thickness(12, 0, 0, 0)
@@ -4059,24 +4114,24 @@ namespace TarkovOverlay
                     DockPanel.SetDock(right, Dock.Right);
                     top.Children.Add(right);
                 }
-                TextBlock title = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush, TextTrimming = TextTrimming.CharacterEllipsis };
+                TextBlock title = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush, TextTrimming = TextTrimming.CharacterEllipsis };
                 title.Inlines.Add(key.Name);
-                if (KeyNeeded(key)) title.Inlines.Add(new System.Windows.Documents.Run("  QUEST") { FontSize = 9.5, Foreground = ApplePurpleBrush });
-                if (key.Locks[0].IsTrunk) title.Inlines.Add(new System.Windows.Documents.Run("  CAR TRUNK") { FontSize = 9.5, Foreground = TextMutedBrush });
-                if (key.Locks.Count > 1) title.Inlines.Add(new System.Windows.Documents.Run("  " + key.Locks.Count + " LOCKS") { FontSize = 9.5, Foreground = TextMutedBrush });
+                if (KeyNeeded(key)) title.Inlines.Add(new System.Windows.Documents.Run("  QUEST") { FontSize = 10.5, Foreground = ApplePurpleBrush });
+                if (key.Locks[0].IsTrunk) title.Inlines.Add(new System.Windows.Documents.Run("  CAR TRUNK") { FontSize = 10.5, Foreground = TextMutedBrush });
+                if (key.Locks.Count > 1) title.Inlines.Add(new System.Windows.Documents.Run("  " + key.Locks.Count + " LOCKS") { FontSize = 10.5, Foreground = TextMutedBrush });
                 top.Children.Add(title);
                 stack.Children.Add(top);
                 if (key.Description.Length > 0)
                 {
-                    stack.Children.Add(new TextBlock { Text = key.Description, FontSize = 10.5, Foreground = TextSecondaryBrush, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) });
+                    stack.Children.Add(new TextBlock { Text = key.Description, FontSize = 11.5, Foreground = TextSecondaryBrush, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) });
                 }
                 if (key.IsQuestKey && !KeyNeeded(key))
                 {
-                    stack.Children.Add(new TextBlock { Text = "Quests finished", FontSize = 10.5, Foreground = TextMutedBrush, Margin = new Thickness(0, 1, 0, 0) });
+                    stack.Children.Add(new TextBlock { Text = "Quests finished", FontSize = 11.5, Foreground = TextMutedBrush, Margin = new Thickness(0, 1, 0, 0) });
                 }
                 if (KeyNeeded(key))
                 {
-                    stack.Children.Add(new TextBlock { Text = key.QuestText(QuestNeeded), FontSize = 10.5, Foreground = ApplePurpleBrush, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) });
+                    stack.Children.Add(new TextBlock { Text = key.QuestText(QuestNeeded), FontSize = 11.5, Foreground = ApplePurpleBrush, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 0) });
                 }
                 row.Child = stack;
                 _bottomListPanel.Children.Add(row);
@@ -4095,7 +4150,7 @@ namespace TarkovOverlay
                 _bottomListPanel.Children.Add(new TextBlock
                 {
                     Text = "No matching extracts on " + _activeMap.Name + ".",
-                    FontSize = 11.5,
+                    FontSize = 12.5,
                     Foreground = TextSecondaryBrush,
                     Margin = new Thickness(8, 12, 8, 8)
                 });
@@ -4156,7 +4211,7 @@ namespace TarkovOverlay
                     TextBlock right = new TextBlock
                     {
                         Text = string.Format("{0:0}m {1} · {2}", dist, BearingToCardinal(brg), turn),
-                        FontSize = 11,
+                        FontSize = 12,
                         FontWeight = FontWeights.SemiBold,
                         Foreground = isSel ? AppleYellowBrush : TextSecondaryBrush,
                         VerticalAlignment = VerticalAlignment.Center,
@@ -4168,12 +4223,12 @@ namespace TarkovOverlay
 
                 StackPanel left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                 left.Children.Add(new Ellipse { Width = 7, Height = 7, Fill = sideBrush, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-                left.Children.Add(new TextBlock { Text = ex.Name, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush });
-                left.Children.Add(new TextBlock { Text = "  " + ex.Faction.ToUpperInvariant(), FontSize = 9.5, FontWeight = FontWeights.SemiBold, Foreground = sideBrush, VerticalAlignment = VerticalAlignment.Center });
-                if (IsHostile(ex)) left.Children.Add(new TextBlock { Text = "  HOSTILE TO YOU", FontSize = 9.5, FontWeight = FontWeights.Bold, Foreground = AppleRedBrush, VerticalAlignment = VerticalAlignment.Center });
+                left.Children.Add(new TextBlock { Text = ex.Name, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush });
+                left.Children.Add(new TextBlock { Text = "  " + ex.Faction.ToUpperInvariant(), FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = sideBrush, VerticalAlignment = VerticalAlignment.Center });
+                if (IsHostile(ex)) left.Children.Add(new TextBlock { Text = "  HOSTILE TO YOU", FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = AppleRedBrush, VerticalAlignment = VerticalAlignment.Center });
                 StackPanel exCol = new StackPanel();
                 exCol.Children.Add(left);
-                if (ex.Note.Length > 0) exCol.Children.Add(new TextBlock { Text = ex.Note, FontSize = 10, Foreground = TextSecondaryBrush, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(15, 1, 0, 0) });
+                if (ex.Note.Length > 0) exCol.Children.Add(new TextBlock { Text = ex.Note, FontSize = 11, Foreground = TextSecondaryBrush, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(15, 1, 0, 0) });
                 dock.Children.Add(exCol);
 
                 rowHost.Children.Add(dock);
@@ -4285,7 +4340,7 @@ namespace TarkovOverlay
                 _bottomListPanel.Children.Add(new TextBlock
                 {
                     Text = "No matching tasks or quest items" + (_state.TasksAllMaps ? "" : " on " + _activeMap.Name) + "." + (_taskSearchQuery.Length > 0 && _taskFilter != "all" ? " \"All\" also searches the ones you finished." : ""),
-                    FontSize = 11.5,
+                    FontSize = 12.5,
                     Foreground = TextSecondaryBrush,
                     Margin = new Thickness(8, 12, 8, 8)
                 });
@@ -4371,7 +4426,7 @@ namespace TarkovOverlay
                     TextBlock distText = new TextBlock
                     {
                         Text = string.Format("{0:0}m {1} · {2}", dist, BearingToCardinal(brg), turn),
-                        FontSize = 10.5,
+                        FontSize = 11.5,
                         FontWeight = FontWeights.SemiBold,
                         Foreground = isSel ? accent : TextSecondaryBrush,
                         VerticalAlignment = VerticalAlignment.Center,
@@ -4409,17 +4464,17 @@ namespace TarkovOverlay
                 StackPanel textCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 StackPanel topLine = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                 topLine.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = accent, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
-                topLine.Children.Add(new TextBlock { Text = ts.TaskName, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush });
+                topLine.Children.Add(new TextBlock { Text = ts.TaskName, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush });
                 QuestInfo info;
                 _activeMap.Quests.TryGetValue(ts.QuestId, out info);
-                if (info != null && !string.IsNullOrEmpty(info.Trader)) topLine.Children.Add(new TextBlock { Text = "  " + info.Trader, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = AppleGreenBrush, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Gives this quest" });
+                if (info != null && !string.IsNullOrEmpty(info.Trader)) topLine.Children.Add(new TextBlock { Text = "  " + info.Trader, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = AppleGreenBrush, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Gives this quest" });
 
                 if (!string.IsNullOrEmpty(ts.QuestItemName))
                 {
                     topLine.Children.Add(new TextBlock
                     {
                         Text = "  ·  " + ts.QuestItemName,
-                        FontSize = 10,
+                        FontSize = 11,
                         FontWeight = FontWeights.SemiBold,
                         Foreground = AppleYellowBrush,
                         VerticalAlignment = VerticalAlignment.Center
@@ -4431,7 +4486,7 @@ namespace TarkovOverlay
                     topLine.Children.Add(new TextBlock
                     {
                         Text = "  " + kindLabel,
-                        FontSize = 9,
+                        FontSize = 10,
                         Foreground = accent,
                         VerticalAlignment = VerticalAlignment.Center
                     });
@@ -4439,10 +4494,10 @@ namespace TarkovOverlay
 
                 string extra = places[ts.UniqueKey] > 1 ? "  " + places[ts.UniqueKey] + " POSSIBLE PLACES" : "";
                 if (info != null && !string.IsNullOrEmpty(info.Side) && !(other ?? _activeMap).Tasks.Exists(delegate(MapTaskSpot o) { return o.UniqueKey == captured.UniqueKey && o.QuestId != captured.QuestId; })) extra += "  " + info.Side + " ONLY";
-                if (extra.Length > 0) topLine.Children.Add(new TextBlock { Text = extra, FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = TextSecondaryBrush, VerticalAlignment = VerticalAlignment.Center, ToolTip = places[ts.UniqueKey] > 1 ? "You can do this at any of them. Distance and route use the best one." : null });
+                if (extra.Length > 0) topLine.Children.Add(new TextBlock { Text = extra, FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = TextSecondaryBrush, VerticalAlignment = VerticalAlignment.Center, ToolTip = places[ts.UniqueKey] > 1 ? "You can do this at any of them. Distance and route use the best one." : null });
                 if (Quests.StatusOf(ts.QuestId) == "active")
                 {
-                    topLine.Children.Add(new TextBlock { Text = "  ACTIVE", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = AppleOrangeBrush, VerticalAlignment = VerticalAlignment.Center });
+                    topLine.Children.Add(new TextBlock { Text = "  ACTIVE", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = AppleOrangeBrush, VerticalAlignment = VerticalAlignment.Center });
                 }
                 Button itemsBtn = CreateQuestItemsButton(ts.QuestId, ts.UniqueKey);
                 if (itemsBtn != null) topLine.Children.Add(itemsBtn);
@@ -4452,7 +4507,7 @@ namespace TarkovOverlay
                     textCol.Children.Add(new TextBlock
                     {
                         Text = ts.ObjectiveText,
-                        FontSize = 10,
+                        FontSize = 11,
                         Foreground = TextSecondaryBrush,
                         TextTrimming = TextTrimming.CharacterEllipsis,
                         Margin = new Thickness(12, 1, 0, 0)
@@ -4467,7 +4522,7 @@ namespace TarkovOverlay
                 row.Child = whole;
                 _bottomListPanel.Children.Add(row);
             };
-            AddRows(0, 40 + (int)(_listScroller.VerticalOffset / 25), items.Count, addRow, _listRun);
+            AddRows(0, 22 + (int)(_listScroller.VerticalOffset / 25), items.Count, addRow, _listRun);
         }
 
         // A long list appears in parts, and typing or clicking goes first
@@ -4527,16 +4582,61 @@ namespace TarkovOverlay
             };
         }
 
-        private static TextBlock CreateInlineDot()
+        private static readonly Dictionary<string, ControlTemplate> _buttonLooks = new Dictionary<string, ControlTemplate>();
+
+        // One look for all buttons of a kind; the lists have hundreds of them. "text" also draws signs such as ▾
+        private static ControlTemplate ButtonLook(string kind, double cornerRadius)
         {
-            return new TextBlock
+            string key = kind + cornerRadius;
+            lock (_buttonLooks)
             {
-                Text = "·",
-                FontSize = 11,
-                Foreground = TextOffBrush,
-                Margin = new Thickness(5, 0, 5, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            };
+                ControlTemplate look;
+                if (_buttonLooks.TryGetValue(key, out look)) return look;
+                look = new ControlTemplate(typeof(Button));
+                FrameworkElementFactory face = new FrameworkElementFactory(typeof(Border), "face");
+                face.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
+                face.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Button.BorderBrushProperty));
+                face.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Button.BorderThicknessProperty));
+                face.SetValue(Border.CornerRadiusProperty, new CornerRadius(cornerRadius));
+                face.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Button.PaddingProperty));
+                FrameworkElementFactory content = new FrameworkElementFactory(kind == "text" ? typeof(GlyphText) : typeof(ContentPresenter));
+                content.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+                content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+                if (kind == "text") content.SetValue(GlyphText.TextProperty, new TemplateBindingExtension(Button.ContentProperty));
+                face.AppendChild(content);
+                look.VisualTree = face;
+                if (kind == "text")
+                {
+                    Trigger over = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+                    over.Setters.Add(new Setter(Border.BackgroundProperty, BgPopoverHoverBrush, "face"));
+                    look.Triggers.Add(over);
+                }
+                look.Seal();
+                _buttonLooks[key] = look;
+                return look;
+            }
+        }
+
+        // A filter in the drawer: a yellow pill when chosen
+        private static void SetPicked(Button b, bool picked)
+        {
+            b.Foreground = picked ? AppleYellowBrush : TextMutedBrush;
+            b.Background = picked ? BgPickedBrush : Brushes.Transparent;
+        }
+
+        private Button CreateFilterButton(string text)
+        {
+            Button b = CreateInlineTextButton(text, 11, FontWeights.SemiBold);
+            b.Padding = new Thickness(7, 3, 7, 3);
+            return b;
+        }
+
+        // A layer button: tinted in the colour its marks have on the map
+        private static void SetLayer(Button b, bool on, SolidColorBrush color)
+        {
+            if (b == null) return;
+            b.Foreground = on ? color : TextMutedBrush;
+            b.Background = on ? BrushFromHex("#26" + color.Color.ToString().Substring(3)) : Brushes.Transparent;
         }
 
         private Button CreateFlatButton(object content, Thickness padding, double cornerRadius)
@@ -4552,19 +4652,7 @@ namespace TarkovOverlay
                 Focusable = false
             };
 
-            ControlTemplate tpl = new ControlTemplate(typeof(Button));
-            FrameworkElementFactory bd = new FrameworkElementFactory(typeof(Border));
-            bd.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
-            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(cornerRadius));
-            bd.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Button.PaddingProperty));
-
-            FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
-            cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-            cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-            bd.AppendChild(cp);
-
-            tpl.VisualTree = bd;
-            btn.Template = tpl;
+            btn.Template = ButtonLook("flat", cornerRadius);
 
             btn.MouseEnter += delegate { btn.Background = BgRowHoverBrush; };
             btn.MouseLeave += delegate { btn.Background = Brushes.Transparent; };
@@ -4588,19 +4676,7 @@ namespace TarkovOverlay
                 VerticalAlignment = VerticalAlignment.Center
             };
 
-            ControlTemplate tpl = new ControlTemplate(typeof(Button));
-            FrameworkElementFactory bd = new FrameworkElementFactory(typeof(Border));
-            bd.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
-            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
-            bd.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Button.PaddingProperty));
-
-            FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
-            cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-            cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-            bd.AppendChild(cp);
-
-            tpl.VisualTree = bd;
-            btn.Template = tpl;
+            btn.Template = ButtonLook("text", 7);
             return btn;
         }
 
@@ -4620,21 +4696,7 @@ namespace TarkovOverlay
                 Focusable = false
             };
 
-            ControlTemplate tpl = new ControlTemplate(typeof(Button));
-            FrameworkElementFactory bd = new FrameworkElementFactory(typeof(Border));
-            bd.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
-            bd.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Button.BorderBrushProperty));
-            bd.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Button.BorderThicknessProperty));
-            bd.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
-            bd.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Button.PaddingProperty));
-
-            FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
-            cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-            cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-            bd.AppendChild(cp);
-
-            tpl.VisualTree = bd;
-            btn.Template = tpl;
+            btn.Template = ButtonLook("text", 8);
             return btn;
         }
 
@@ -4644,7 +4706,7 @@ namespace TarkovOverlay
             textBlock = new TextBlock
             {
                 Text = initialText,
-                FontSize = 11.5,
+                FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = TextMutedBrush,
                 Margin = new Thickness(0, 0, 0, 4)

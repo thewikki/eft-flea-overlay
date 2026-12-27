@@ -120,7 +120,7 @@ namespace TarkovOverlay
             if (_state.MapNamesHidden) return;
 
             MapFloor shown = ShownFloor();
-            List<Rect> taken = new List<Rect>();
+            List<Rect> taken = ChipPlaces();
             foreach (MapName n in names)
             {
                 bool shop = n.Size < 80;
@@ -130,7 +130,7 @@ namespace TarkovOverlay
                 TextBlock t = new TextBlock
                 {
                     Text = n.Text,
-                    FontSize = shop ? 8.5 : 10,
+                    FontSize = shop ? 9 : 10.5,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = NameBrush,
                     Background = NameBackBrush,
@@ -138,7 +138,7 @@ namespace TarkovOverlay
                     IsHitTestVisible = false,
                     Tag = "name"
                 };
-                t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                MeasureLabel(t);
                 Rect place = new Rect(p.X - t.DesiredSize.Width / 2, p.Y - t.DesiredSize.Height / 2, t.DesiredSize.Width, t.DesiredSize.Height);
                 if (taken.Exists(delegate(Rect r) { return r.IntersectsWith(place); })) continue;
                 taken.Add(place);

@@ -24,7 +24,15 @@ namespace TarkovOverlay
         private Dictionary<string, FleaItemResult> _itemsById;
         private List<FleaItemResult> _itemsByIdOf;
 
-        public string ScreenshotFolder; // For "Read recent screenshots"
+        public Func<string> FindScreenshotFolder;
+        private string _screenshotFolder;
+
+        // For "Read recent screenshots". Looked up each time: Tarkov makes the folder with the first screenshot
+        public string ScreenshotFolder
+        {
+            get { return _screenshotFolder ?? (FindScreenshotFolder != null ? FindScreenshotFolder() : null); }
+            set { _screenshotFolder = value; }
+        }
 
         private void InitStash()
         {
@@ -35,7 +43,7 @@ namespace TarkovOverlay
         private UIElement BuildStashTab()
         {
             _tabStashBtn = CreateTabButton("Stash", out _tabStashText, out _tabStashUnderline);
-            _tabStashBtn.Margin = new Thickness(16, 0, 0, 0);
+            _tabStashBtn.Margin = new Thickness(13, 0, 0, 0);
             _tabStashBtn.ToolTip = "Take a Tarkov screenshot of your stash and see what you have and what it is worth";
             _tabStashBtn.Click += delegate { OpenStashTab(); };
             return _tabStashBtn;
@@ -52,8 +60,7 @@ namespace TarkovOverlay
         {
             if (_tabStashText == null) return;
             _tabStashText.Foreground = active ? TextPrimaryBrush : TextMutedBrush;
-            _tabStashText.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
-            _tabStashUnderline.Background = active ? AppleGreenBrush : Brushes.Transparent;
+            _tabStashUnderline.Background = active ? AppleYellowBrush : Brushes.Transparent;
         }
 
         // ==================== READING ====================
@@ -249,24 +256,29 @@ namespace TarkovOverlay
             foreach (StashLine l in lines) { total += l.Value; if (l.Item == null || !MoneyIds.Contains(l.Item.Id)) count += l.Count; }
 
             DockPanel head = new DockPanel { Margin = new Thickness(8, 6, 8, 2) };
-            TextBlock worth = new TextBlock { Text = "about " + RubLong(total), FontSize = 15, FontWeight = FontWeights.Bold, Foreground = AppleYellowBrush, ToolTip = "The best of flea market (after the fee) and trader for each item. Guns are counted without your changes, and used items as if they were full." };
+            TextBlock worth = new TextBlock { Text = "about " + RubLong(total), FontSize = 16, FontWeight = FontWeights.Bold, Foreground = AppleYellowBrush, ToolTip = "The best of flea market (after the fee) and trader for each item. Guns are counted without your changes, and used items as if they were full." };
             DockPanel.SetDock(worth, Dock.Right);
             head.Children.Add(worth);
-            head.Children.Add(new TextBlock { Text = CountText(count, "item") + " · " + Quests.ProfileLabel + " character", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush, VerticalAlignment = VerticalAlignment.Center });
+            head.Children.Add(new TextBlock { Text = CountText(count, "item") + " · " + Quests.ProfileLabel + " character", FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush, VerticalAlignment = VerticalAlignment.Center });
             _bottomListPanel.Children.Add(head);
 
             string seen = "";
             if (p.Rows > 0) seen = p.RowsSeen.Count >= p.Rows ? "All " + p.Rows + " stash rows seen. " : string.Format("{0} of {1} stash rows seen: {2}. ", p.RowsSeen.Count, p.Rows, RowRanges(p.RowsSeen));
             if (p.UpdatedUtc.HasValue) seen += "Updated " + p.UpdatedUtc.Value.ToLocalTime().ToString("MMM d HH:mm") + ".";
+            if (_stashNote.Length > 0 && !_stashNoteBad) seen += " " + _stashNote;
             AddItemNote(seen, TextMutedBrush);
-            if (_stashNote.Length > 0) AddItemNote(_stashNote, _stashNoteBad ? AppleOrangeBrush : TextMutedBrush);
+            if (_stashNote.Length > 0 && _stashNoteBad) AddItemNote(_stashNote, AppleOrangeBrush);
             AddSavedCopyNote();
             if (_items.Count > 0 && _items[0].FleaClosed) AddItemNote("The season flea market is not open yet, so this counts what traders pay.", TextMutedBrush);
             if (p.Unread != null && p.Unread.Count > 0) AddItemNote("⚠ " + CountText(p.Unread.Count, "square") + " could not be read and " + (p.Unread.Count == 1 ? "is" : "are") + " not counted: " + SquareNames(p.Unread) + ". Take a picture of that part again with your mouse outside the stash.", AppleOrangeBrush);
             int cut = p.Items.FindAll(delegate(StashItem i) { return i.Cut && i.Fir == "unsure"; }).Count;
             if (cut > 0) AddItemNote(CountText(cut, "item") + (cut == 1 ? " was" : " were") + " cut off at the bottom of a picture. Answer below, or take one that shows them completely.", TextMutedBrush);
-            _bottomListPanel.Children.Add(CreateStashAreas(p));
-            _bottomListPanel.Children.Add(CreateStashButtons(p));
+            DockPanel tools = new DockPanel { Margin = new Thickness(0, 4, 4, 6) };
+            UIElement buttons = CreateStashButtons(p);
+            DockPanel.SetDock(buttons, Dock.Right);
+            tools.Children.Add(buttons);
+            tools.Children.Add(CreateStashAreas(p));
+            _bottomListPanel.Children.Add(tools);
 
             List<StashLine> ask = new List<StashLine>(), rest = new List<StashLine>();
             foreach (StashLine l in lines)
@@ -280,7 +292,7 @@ namespace TarkovOverlay
                 foreach (StashLine l in ask) _bottomListPanel.Children.Add(CreateStashRow(l));
                 if (rest.Count > 0) AddItemHeading("EVERYTHING ELSE");
             }
-            foreach (StashLine l in rest) _bottomListPanel.Children.Add(CreateStashRow(l));
+            AddRows(0, 22 + (int)(_listScroller.VerticalOffset / 25), rest.Count, delegate(int i) { _bottomListPanel.Children.Add(CreateStashRow(rest[i])); }, _listRun);
             if (ask.Count + rest.Count == 0) AddItemNote("Nothing in your stash is called \"" + _stashSearchQuery + "\".", TextSecondaryBrush);
         }
 
@@ -320,15 +332,15 @@ namespace TarkovOverlay
             {
                 string area = a.Key;
                 if (area.Length > 0 && !area.StartsWith("box:") && !p.Items.Exists(delegate(StashItem i) { return i.Area == area; })) continue;
-                Button b = CreateInlineTextButton(a.Value, 10.5, FontWeights.SemiBold);
-                b.Foreground = area == _stashArea ? AppleGreenBrush : TextSecondaryBrush;
-                b.Margin = new Thickness(4, 0, 6, 0);
+                Button b = CreateFilterButton(a.Value);
+                SetPicked(b, area == _stashArea);
+                b.Margin = new Thickness(0, 0, 4, 0);
                 b.Click += delegate { _stashArea = area; RebuildBottomList(); };
                 wrap.Children.Add(b);
             }
             if (_stashArea.StartsWith("box:"))
             {
-                Button remove = CreateInlineTextButton("Forget this container", 10.5, FontWeights.SemiBold);
+                Button remove = CreateInlineTextButton("Forget this container", 11.5, FontWeights.SemiBold);
                 remove.Foreground = TextMutedBrush;
                 remove.ToolTip = "Takes the container and what is in it out of this list. Nothing changes in Tarkov.";
                 remove.Click += delegate { _stash.RemoveBox(Quests.Current, _stashArea); RebuildBottomList(); };
@@ -339,15 +351,15 @@ namespace TarkovOverlay
 
         private UIElement CreateStashButtons(StashProfile p)
         {
-            StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 8, 4, 8) };
-            Button recent = CreateInlineTextButton("Read recent screenshots", 10.5, FontWeights.SemiBold);
+            StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 3, 4, 3), VerticalAlignment = VerticalAlignment.Top };
+            Button recent = CreateInlineTextButton("Read recent screenshots", 11.5, FontWeights.SemiBold);
             recent.Foreground = AppleBlueBrush;
             recent.ToolTip = "Reads the stash screenshots of the last two days again, for example ones taken while the overlay was closed";
             recent.Click += delegate { ReadRecentScreenshots(); };
             sp.Children.Add(recent);
             if (p.Items.Count > 0)
             {
-                Button clear = CreateInlineTextButton("Delete all", 10.5, FontWeights.SemiBold);
+                Button clear = CreateInlineTextButton("Delete all", 11.5, FontWeights.SemiBold);
                 clear.Foreground = TextMutedBrush;
                 clear.Margin = new Thickness(12, 0, 0, 0);
                 clear.ToolTip = "Empties this list, with its containers, and deletes the screenshots it was read from. Nothing changes in Tarkov.";
@@ -401,12 +413,12 @@ namespace TarkovOverlay
         {
             StackPanel block = new StackPanel();
             DockPanel row = new DockPanel();
-            TextBlock value = new TextBlock { Text = l.Value > 0 ? RubLong(l.Value) : "no price", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = l.Value > 0 ? TextPrimaryBrush : TextMutedBrush, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            TextBlock value = new TextBlock { Text = l.Value > 0 ? RubLong(l.Value) : "no price", FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = l.Value > 0 ? TextPrimaryBrush : TextMutedBrush, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             if (l.Count > 1 && l.Value > 0) value.ToolTip = RubLong(l.Value / l.Count) + " each";
             DockPanel.SetDock(value, Dock.Right);
             row.Children.Add(value);
 
-            TextBlock name = new TextBlock { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            TextBlock name = new TextBlock { FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             name.Inlines.Add(new System.Windows.Documents.Run(l.Count.ToString("N0") + "× ") { Foreground = AppleYellowBrush, FontWeight = FontWeights.Bold });
             name.Inlines.Add(new System.Windows.Documents.Run(l.Name) { Foreground = TextPrimaryBrush, FontWeight = FontWeights.SemiBold });
             if (!l.NotSure)
@@ -439,7 +451,7 @@ namespace TarkovOverlay
             if (l.NotSure)
             {
                 WrapPanel pick = new WrapPanel();
-                pick.Children.Add(new TextBlock { Text = "Which one?", FontSize = 10, Foreground = AppleOrangeBrush, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
+                pick.Children.Add(new TextBlock { Text = "Which one?", FontSize = 11, Foreground = AppleOrangeBrush, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
                 foreach (string id in l.Parts[0].Ids)
                 {
                     string chosen = id;
@@ -452,7 +464,7 @@ namespace TarkovOverlay
             else if (l.Unsure > 0)
             {
                 WrapPanel pick = new WrapPanel();
-                pick.Children.Add(new TextBlock { Text = "Does it have a checkmark?", FontSize = 10, Foreground = AppleOrangeBrush, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
+                pick.Children.Add(new TextBlock { Text = "Does it have a checkmark?", FontSize = 11, Foreground = AppleOrangeBrush, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
                 foreach (string answer in new string[] { "yes", "no" })
                 {
                     string fir = answer;
@@ -471,7 +483,7 @@ namespace TarkovOverlay
 
         private Button StashAnswer(string text, Action apply)
         {
-            Button b = CreateInlineTextButton(text, 10.5, FontWeights.SemiBold);
+            Button b = CreateInlineTextButton(text, 11.5, FontWeights.SemiBold);
             b.Foreground = AppleBlueBrush;
             b.Margin = new Thickness(2, 0, 6, 0);
             b.Click += delegate(object s, RoutedEventArgs e) { e.Handled = true; apply(); _stash.Save(); RebuildBottomList(); };
@@ -480,7 +492,7 @@ namespace TarkovOverlay
 
         private static TextBlock StashTag(string text, Brush color, string tip)
         {
-            return new TextBlock { Text = text, FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = color, Margin = new Thickness(0, 0, 10, 0), ToolTip = tip };
+            return new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = color, Margin = new Thickness(0, 0, 10, 0), ToolTip = tip };
         }
     }
 }
