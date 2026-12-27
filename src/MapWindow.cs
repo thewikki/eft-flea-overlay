@@ -3745,6 +3745,7 @@ namespace TarkovOverlay
                 Visibility = Visibility.Collapsed,
                 Child = _legendPanel
             };
+            _legend.SizeChanged += delegate { QueueRedraw(); }; // Names move out of its way
             return _legend;
         }
 
