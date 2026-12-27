@@ -214,6 +214,7 @@ namespace TarkovOverlay
         private StackPanel _taskFilterPanel;
         private Button _meBtn;
         private Button _taskMapsBtn;
+        private Button _taskOptionalBtn;
         private Grid _taskSearchContainer;
         private TextBox _taskSearchBox;
         private TextBlock _taskSearchPlaceholder;
@@ -2579,9 +2580,10 @@ namespace TarkovOverlay
             {
                 bool isPinned = _pinnedTasks.Contains(ts.UniqueKey);
                 if (filterPinned && !isPinned) continue;
+                if (ts.Optional && !_state.OptionalQuestSteps && !isPinned) continue;
                 string status = Quests.StatusOf(ts.QuestId);
                 if (_taskFilter == "active" && status != "active") continue;
-                if (_taskFilter == "todo" && status == "done") continue;
+                if ((_taskFilter == "todo" || _taskFilter == "pinned") && status == "done") continue;
                 if (filterQuestItems && ts.Kind != "quest_item") continue;
                 if (hasQuery)
                 {
@@ -3422,9 +3424,26 @@ namespace TarkovOverlay
             };
             DockPanel.SetDock(reset, Dock.Right);
             head.Children.Add(reset);
+            _taskOptionalBtn = CreateInlineTextButton(_state.OptionalQuestSteps ? "Hide optional" : "Show optional", 11, FontWeights.SemiBold);
+            _taskOptionalBtn.Margin = new Thickness(0, 0, 12, 0);
+            _taskOptionalBtn.ToolTip = "Steps that a quest can be finished without. Ones you pinned are always shown.";
+            _taskOptionalBtn.Click += delegate
+            {
+                _state.OptionalQuestSteps = !_state.OptionalQuestSteps;
+                StateStore.Save(_state);
+                RefreshMapAndLists();
+            };
+            DockPanel.SetDock(_taskOptionalBtn, Dock.Right);
+            head.Children.Add(_taskOptionalBtn);
+            Button undo = CreateUndoDoneButton();
+            if (undo != null)
+            {
+                DockPanel.SetDock(undo, Dock.Right);
+                head.Children.Add(undo);
+            }
             head.Children.Add(new TextBlock
             {
-                Text = string.Format("{0} character: {1} active, {2} finished, read from Tarkov's logs. Click + to put quests on one route, ○ to change a quest.", Quests.ProfileLabel, Quests.Count("active"), Quests.Count("done")),
+                Text = string.Format("{0} character: {1} active, {2} finished, read from Tarkov's logs. Click + for a route or ★ to move quests to the top.", Quests.ProfileLabel, Quests.Count("active"), Quests.Count("done")),
                 FontSize = 11,
                 Foreground = TextMutedBrush,
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -4315,7 +4334,6 @@ namespace TarkovOverlay
             anywhere.Sort(byName);
             int here = items.Count;
             items.AddRange(anywhere);
-            int thisMap = items.Count; // After this come the other maps
             Dictionary<int, string> headings = new Dictionary<int, string>();
             if (anywhere.Count > 0) headings[here] = "ON ANY MAP";
             Dictionary<MapTaskSpot, TarkovMapData> mapOf = new Dictionary<MapTaskSpot, TarkovMapData>();
@@ -4334,7 +4352,27 @@ namespace TarkovOverlay
                     items.Add(t);
                 }
             }
-            if (headings.Count > 0 && here > 0) headings[0] = "ON " + _activeMap.Name.ToUpperInvariant();
+            List<MapTaskSpot> top = SelectedFirst(items, route);
+            if ((headings.Count > 0 || top.Count > 0) && here > 0) headings[0] = "ON " + _activeMap.Name.ToUpperInvariant();
+            if (top.Count > 0)
+            {
+                HashSet<MapTaskSpot> onTop = new HashSet<MapTaskSpot>(top);
+                List<MapTaskSpot> sorted = new List<MapTaskSpot>(top);
+                Dictionary<int, string> moved = new Dictionary<int, string>();
+                moved[0] = "SELECTED";
+                string section = null;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    string name;
+                    if (headings.TryGetValue(i, out name)) section = name;
+                    if (onTop.Contains(items[i])) continue;
+                    if (section != null) moved[sorted.Count] = section;
+                    section = null;
+                    sorted.Add(items[i]);
+                }
+                items = sorted;
+                headings = moved;
+            }
 
             if (items.Count == 0)
             {
@@ -4416,6 +4454,12 @@ namespace TarkovOverlay
                 Button moreBtn = CreateTaskDetailsButton(ts);
                 DockPanel.SetDock(moreBtn, Dock.Right);
                 dock.Children.Add(moreBtn);
+                if (i < top.Count || Quests.StatusOf(ts.QuestId) == "active")
+                {
+                    Button doneBtn = CreateQuestDoneButton(ts.QuestId, ts.TaskName);
+                    DockPanel.SetDock(doneBtn, Dock.Right);
+                    dock.Children.Add(doneBtn);
+                }
 
                 // Right side: distance & turn direction from YOU
                 if (hasPos && !ts.NoPlace && other == null)
@@ -4443,7 +4487,7 @@ namespace TarkovOverlay
                 starBtn.Margin = new Thickness(0, 0, 4, 0);
                 starBtn.VerticalAlignment = VerticalAlignment.Center;
                 starBtn.Foreground = isPinned ? AppleYellowBrush : TextOffBrush;
-                starBtn.ToolTip = "Pin/track this quest to keep its building highlighted on the map";
+                starBtn.ToolTip = "Keep this quest at the top of the list and its building highlighted on the map";
                 starBtn.Click += delegate(object s, RoutedEventArgs e)
                 {
                     e.Handled = true;
@@ -4483,7 +4527,7 @@ namespace TarkovOverlay
                 }
                 else
                 {
-                    string kindLabel = ts.NoPlace ? (i < here ? "ANYWHERE ON THIS MAP" : i < thisMap ? "ANY MAP" : "ANYWHERE ON " + other.Name.ToUpperInvariant()) : ts.Kind == "extract" ? "EXTRACT" : ts.Kind == "plant_mark" ? "PLANT/MARK" : (isQuestItem ? "QUEST ITEM" : "LOCATE");
+                    string kindLabel = ts.NoPlace ? (other != null ? "ANYWHERE ON " + other.Name.ToUpperInvariant() : anywhere.Contains(ts) ? "ANY MAP" : "ANYWHERE ON THIS MAP") : ts.Kind == "extract" ? "EXTRACT" : ts.Kind == "plant_mark" ? "PLANT/MARK" : (isQuestItem ? "QUEST ITEM" : "LOCATE");
                     topLine.Children.Add(new TextBlock
                     {
                         Text = "  " + kindLabel,
@@ -4495,6 +4539,7 @@ namespace TarkovOverlay
 
                 string extra = places[ts.UniqueKey] > 1 ? "  " + places[ts.UniqueKey] + " POSSIBLE PLACES" : "";
                 if (info != null && !string.IsNullOrEmpty(info.Side) && !(other ?? _activeMap).Tasks.Exists(delegate(MapTaskSpot o) { return o.UniqueKey == captured.UniqueKey && o.QuestId != captured.QuestId; })) extra += "  " + info.Side + " ONLY";
+                if (ts.Optional) extra += "  OPTIONAL";
                 if (extra.Length > 0) topLine.Children.Add(new TextBlock { Text = extra, FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = TextSecondaryBrush, VerticalAlignment = VerticalAlignment.Center, ToolTip = places[ts.UniqueKey] > 1 ? "You can do this at any of them. Distance and route use the best one." : null });
                 if (Quests.StatusOf(ts.QuestId) == "active")
                 {

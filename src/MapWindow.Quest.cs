@@ -57,7 +57,7 @@ namespace TarkovOverlay
             List<List<string>> on = new List<List<string>>();
             foreach (TarkovMapData m in _maps)
             {
-                foreach (MapTaskSpot t in m.Tasks) if (t.QuestId == q.Id) AddSteps(q, t, m.Name, steps, on);
+                foreach (MapTaskSpot t in m.Tasks) if (t.QuestId == q.Id && (!t.Optional || _state.OptionalQuestSteps)) AddSteps(q, t, m.Name, steps, on);
             }
             foreach (MapTaskSpot t in _activeMap.AnyMapTasks) if (t.QuestId == q.Id) AddSteps(q, t, "", steps, on);
             for (int i = 0; i < steps.Count; i++)

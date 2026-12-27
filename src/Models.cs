@@ -191,6 +191,7 @@ namespace TarkovOverlay
 
         public bool LootNearMe { get; set; }      // All loot in view while zoomed in on your position
         public bool TasksAllMaps { get; set; }   // The Tasks list also has the quests of the other maps
+        public bool OptionalQuestSteps { get; set; } // Also list the steps a quest can be finished without
         public bool ScavExtractsOnMap { get; set; } // Also while the list shows only PMC extracts
 
         public OverlayState()

@@ -106,6 +106,7 @@ namespace TarkovOverlay
         public string ObjectiveText { get; set; }
         public string QuestItemName { get; set; }
         public string Kind { get; set; } // "quest_item", "plant_mark", "visit", "extract"
+        public bool Optional { get; set; } // The quest can be finished without it
         public bool NoPlace { get; set; } // The quest is for this map (or any map), but not for one spot on it
         public double X { get; set; }
         public double Y { get; set; }
@@ -180,13 +181,13 @@ namespace TarkovOverlay
         public List<MapKey> Keys { get; set; }
         public List<MapExtractPoint> Transits { get; set; }
         public List<MapLootGroup> Loot { get; set; }
-        // A task that can be done at several places counts once
+        // A task that can be done at several places counts once, and optional steps do not count
         public int TaskCount
         {
             get
             {
                 HashSet<string> keys = new HashSet<string>();
-                foreach (MapTaskSpot t in Tasks) keys.Add(t.UniqueKey);
+                foreach (MapTaskSpot t in Tasks) if (!t.Optional) keys.Add(t.UniqueKey);
                 return keys.Count;
             }
         }
@@ -793,7 +794,7 @@ namespace TarkovOverlay
                     Text = ResolveEn(ten, GetString(obj, "description"), ""),
                     Count = Math.Max(1, (int)GetDouble(obj, "count")),
                     FoundInRaid = "True".Equals(GetString(obj, "foundInRaid"), StringComparison.OrdinalIgnoreCase),
-                    Optional = "True".Equals(GetString(obj, "optional"), StringComparison.OrdinalIgnoreCase)
+                    Optional = IsOptional(obj)
                 });
             }
             // "Find 3" and "Hand over 3" are the same three items
@@ -908,6 +909,7 @@ namespace TarkovOverlay
                     if (obj == null) continue;
 
                     string objType = GetString(obj, "type");
+                    bool optional = IsOptional(obj);
                     string desc = ResolveEn(ten, GetString(obj, "description"), "");
                     string qItemId = GetString(obj, "questItem");
                     string qItemName = "";
@@ -963,6 +965,7 @@ namespace TarkovOverlay
                                 TaskName = taskName,
                                 ObjectiveText = desc,
                                 QuestItemName = qItemName ?? "",
+                                Optional = optional,
                                 Kind = "quest_item",
                                 X = cx,
                                 Y = cy,
@@ -1005,6 +1008,7 @@ namespace TarkovOverlay
                                 TaskName = taskName,
                                 ObjectiveText = desc,
                                 QuestItemName = qItemName ?? "",
+                                Optional = optional,
                                 Kind = kind,
                                 X = cx,
                                 Y = cy,
@@ -1047,9 +1051,14 @@ namespace TarkovOverlay
                 {
                     MapExtractPoint ex = map.Extracts.Find(delegate(MapExtractPoint e) { return string.Equals(e.GameName, exit, StringComparison.OrdinalIgnoreCase); });
                     if (ex == null) continue;
-                    map.Tasks.Add(new MapTaskSpot { QuestId = id, TaskName = taskName, ObjectiveText = ResolveEn(ten, GetString(obj, "description"), ""), QuestItemName = "", Kind = "extract", X = ex.X, Y = ex.Y, Z = ex.Z });
+                    map.Tasks.Add(new MapTaskSpot { QuestId = id, TaskName = taskName, ObjectiveText = ResolveEn(ten, GetString(obj, "description"), ""), QuestItemName = "", Kind = "extract", Optional = IsOptional(obj), X = ex.X, Y = ex.Y, Z = ex.Z });
                 }
             }
+        }
+
+        private static bool IsOptional(Dictionary<string, object> obj)
+        {
+            return "True".Equals(GetString(obj, "optional"), StringComparison.OrdinalIgnoreCase);
         }
 
         private static List<TarkovMapData> MapsOf(Dictionary<string, object> obj, Dictionary<string, TarkovMapData> mapById)
@@ -1067,21 +1076,40 @@ namespace TarkovOverlay
         private static void AddTasksWithoutPlace(Dictionary<string, object> task, string id, string taskName, Dictionary<string, string> ten, Dictionary<string, TarkovMapData> mapById, List<MapTaskSpot> anyMap)
         {
             Dictionary<TarkovMapData, List<string>> texts = new Dictionary<TarkovMapData, List<string>>();
-            List<string> all = new List<string>();
+            Dictionary<TarkovMapData, List<string>> required = new Dictionary<TarkovMapData, List<string>>();
+            List<string> all = new List<string>(), allRequired = new List<string>();
             foreach (object raw in GetList(task, "objectives"))
             {
                 Dictionary<string, object> obj = raw as Dictionary<string, object>;
                 if (obj == null) continue;
                 string text = ResolveEn(ten, GetString(obj, "description"), "");
+                bool optional = IsOptional(obj);
                 if (text.Length > 0 && !all.Contains(text)) all.Add(text);
+                if (text.Length > 0 && !optional && !allRequired.Contains(text)) allRequired.Add(text);
                 foreach (TarkovMapData map in MapsOf(obj, mapById))
                 {
                     if (!texts.ContainsKey(map)) texts[map] = new List<string>();
                     if (text.Length > 0 && !texts[map].Contains(text)) texts[map].Add(text);
+                    if (text.Length == 0 || optional) continue;
+                    if (!required.ContainsKey(map)) required[map] = new List<string>();
+                    if (!required[map].Contains(text)) required[map].Add(text);
                 }
             }
             TarkovMapData own;
             if (texts.Count == 0 && mapById.TryGetValue(GetString(task, "map"), out own)) texts[own] = all;
+
+            // Where only optional steps have a spot, the steps that must be done get a line of their own: the optional ones can be hidden
+            bool requiredPlaced = false;
+            foreach (TarkovMapData map in mapById.Values) requiredPlaced |= map.Tasks.Exists(delegate(MapTaskSpot t) { return t.QuestId == id && !t.Optional; });
+            foreach (TarkovMapData map in mapById.Values)
+            {
+                List<MapTaskSpot> spots = map.Tasks.FindAll(delegate(MapTaskSpot t) { return t.QuestId == id; });
+                if (spots.Count == 0 || spots.Exists(delegate(MapTaskSpot t) { return !t.Optional; })) continue;
+                List<string> must;
+                if (!required.TryGetValue(map, out must)) must = requiredPlaced || required.Count > 0 ? null : allRequired;
+                if (must == null || must.Count == 0) continue;
+                map.Tasks.Add(new MapTaskSpot { QuestId = id, TaskName = taskName, ObjectiveText = string.Join(" · ", must), QuestItemName = "", Kind = "visit", NoPlace = true });
+            }
 
             bool placed = false;
             foreach (TarkovMapData map in mapById.Values) placed |= map.Tasks.Exists(delegate(MapTaskSpot t) { return t.QuestId == id; });

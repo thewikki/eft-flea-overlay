@@ -13,6 +13,7 @@ namespace TarkovOverlay
         private readonly List<string> _routePicks = new List<string>(); // MapTaskSpot.UniqueKey
         private string _routeMap = "";
         private Button _routeDoneBtn;
+        private string _undoQuest, _undoName, _undoStatus, _undoProfile; // The last quest marked with "Quest done"
 
         private class MapRoute
         {
@@ -62,6 +63,58 @@ namespace TarkovOverlay
         {
             _routePicks.Clear();
             RefreshMapAndLists();
+        }
+
+        // The quests you picked with + or ★ come first, each with all its lines together
+        private List<MapTaskSpot> SelectedFirst(List<MapTaskSpot> items, MapRoute route)
+        {
+            List<string> quests = new List<string>();
+            if (route != null)
+            {
+                foreach (MapTaskSpot t in route.Stops) if (!quests.Contains(t.QuestId)) quests.Add(t.QuestId);
+                if (route.EndQuest != null && !quests.Contains(route.EndQuest.QuestId)) quests.Add(route.EndQuest.QuestId);
+            }
+            foreach (MapTaskSpot t in items) if (_pinnedTasks.Contains(t.UniqueKey) && !quests.Contains(t.QuestId) && Quests.StatusOf(t.QuestId) != "done") quests.Add(t.QuestId);
+            List<MapTaskSpot> list = new List<MapTaskSpot>();
+            foreach (string id in quests) list.AddRange(items.FindAll(delegate(MapTaskSpot t) { return t.QuestId == id; }));
+            return list;
+        }
+
+        private Button CreateQuestDoneButton(string questId, string name)
+        {
+            string was = Quests.StatusOf(questId);
+            Button b = CreateInlineTextButton("Quest done", 11.5, FontWeights.SemiBold);
+            b.Foreground = AppleGreenBrush;
+            b.Margin = new Thickness(10, 0, 0, 0);
+            b.VerticalAlignment = VerticalAlignment.Center;
+            b.ToolTip = "Marks the whole quest as finished and takes it off this list. Undo is at the top of the list.";
+            b.Click += delegate(object s, RoutedEventArgs e)
+            {
+                e.Handled = true;
+                _undoQuest = questId;
+                _undoName = name;
+                _undoStatus = was;
+                _undoProfile = Quests.Current;
+                Quests.SetByHand(questId, "done");
+            };
+            return b;
+        }
+
+        // Null when there is nothing to undo, or it was undone or changed in another way
+        private Button CreateUndoDoneButton()
+        {
+            if (_undoQuest == null || _undoProfile != Quests.Current || Quests.StatusOf(_undoQuest) != "done") return null;
+            Button b = CreateInlineTextButton("Undo: " + _undoName + " done", 11, FontWeights.SemiBold);
+            b.Foreground = AppleBlueBrush;
+            b.Margin = new Thickness(0, 0, 12, 0);
+            b.Click += delegate(object s, RoutedEventArgs e)
+            {
+                e.Handled = true;
+                string id = _undoQuest;
+                _undoQuest = null;
+                Quests.SetByHand(id, _undoStatus);
+            };
+            return b;
         }
 
         private MapRoute PlanRoute()
@@ -128,7 +181,7 @@ namespace TarkovOverlay
             b.Margin = new Thickness(0, 0, 2, 0);
             b.VerticalAlignment = VerticalAlignment.Center;
             b.Foreground = on ? AppleGreenBrush : TextSecondaryBrush;
-            b.ToolTip = on ? "Take it off your route" : "Add it to your route";
+            b.ToolTip = on ? "Take it off your route" : "Add it to your route and move the quest to the top";
             b.Visibility = t.NoPlace ? Visibility.Hidden : Visibility.Visible;
             b.Click += delegate(object s, RoutedEventArgs e) { e.Handled = true; ToggleRoute(t); };
             return b;
@@ -176,7 +229,6 @@ namespace TarkovOverlay
                 AddRouteLine("⚑", route.EndName, how + (route.EndNote.Length > 0 ? " · " + route.EndNote : ""), route.Legs[route.Legs.Count - 1], AppleGreenBrush, change);
             }
             if (RoutePicks().FindAll(delegate(List<MapTaskSpot> g) { return g[0].Kind == "extract"; }).Count > 1) AddItemNote("You picked more than one extract quest. One raid can only finish one of them.", AppleOrangeBrush);
-            AddItemHeading("ALL TASKS");
         }
 
         private void AddRouteLine(string mark, string name, string about, double leg, Brush color, Button action)
