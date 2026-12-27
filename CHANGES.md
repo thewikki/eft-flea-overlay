@@ -11,6 +11,8 @@ Rows marked **PR** are also in [pull request #1](https://github.com/Mattizzle360
 | Prices compared after the Flea fee, scanning only while Tarkov is in front, unclear item names rejected | 9ed71ce | `ItemMatcher.cs`, `OverlayWindow.cs`, `TarkovApiService.cs` | PR |
 | .NET 10, one exe that needs no .NET installed; minimize button, price checker switch, map drag and zoom | ad454d4 | `TarkovOverlay.csproj`, `build.ps1`, `MapWindow.cs` | PR |
 | Memory given back after loading | 62a4aca | `MemoryTrim.cs` | PR |
+| Works without crashing when Windows has no text recognition | 5d81033 | `HoverOcrScanner.cs` | |
+| Cleaner look, drawn button signs, faster lists and map, several small fixes | a04e4c8, ca35454 | `GlyphText.cs`, `MapWindow.cs`, `MapImageService.cs`, `ScreenshotWatcher.cs`, `StateStore.cs` | |
 
 ## Map
 
