@@ -114,6 +114,8 @@ namespace TarkovOverlay
         private MapTaskSpot _selectedTask;
 
         private string _activeBottomTab = "extracts"; // "extracts", "tasks", "keys", "loot", "items" or "stash"
+        private bool _raidTasksOnly;                  // "This raid" is picked: Tasks has only this map and any map
+        private string _taskFilterBefore;             // What the Tasks filter was before "This raid"
         private string _extractFilter = "pmc";        // "raid", "pmc", "scav", "all"
         private ExtractListMatch _raidExtracts;       // Read from the in-game list; null until then
         private TarkovMapData _raidExtractsMap;
@@ -618,10 +620,11 @@ namespace TarkovOverlay
                 return complete;
             }
 
-            if (HasRaidExtracts()) match.Hostile.UnionWith(_raidExtracts.Hostile);
+            bool first = !HasRaidExtracts();
+            if (!first) match.Hostile.UnionWith(_raidExtracts.Hostile);
             _raidExtracts = match;
             _raidExtractsMap = _activeMap;
-            _extractFilter = "raid";
+            if (first) SetExtractFilter("raid"); // Later, more complete readings leave your own choice alone
             if (_selectedExtract != null && _selectedExtract.Faction != "transit" && !match.Extracts.Contains(_selectedExtract)) _selectedExtract = null;
             RefreshMapAndLists();
             return complete;
@@ -636,7 +639,28 @@ namespace TarkovOverlay
         {
             _raidExtracts = null;
             _raidExtractsMap = null;
-            if (_extractFilter == "raid") _extractFilter = "pmc";
+            if (_extractFilter == "raid") SetExtractFilter("pmc");
+        }
+
+        private bool TasksOfAllMaps
+        {
+            get { return _state.TasksAllMaps && !_raidTasksOnly; }
+        }
+
+        // "This raid" also narrows Tasks to what you can do now: your active quests for this map or any map
+        private void SetExtractFilter(string filter)
+        {
+            _extractFilter = filter;
+            if (filter == "raid")
+            {
+                if (_taskFilterBefore == null) _taskFilterBefore = _taskFilter;
+                _taskFilter = "active";
+                _raidTasksOnly = true;
+                return;
+            }
+            if (_taskFilterBefore != null && _taskFilter == "active") _taskFilter = _taskFilterBefore;
+            _taskFilterBefore = null;
+            _raidTasksOnly = false;
         }
 
         public void OnRaidEndedFromLog()
@@ -1784,7 +1808,7 @@ namespace TarkovOverlay
             {
                 string captured = exFilters[i][0];
                 Button fb = CreateFilterButton(exFilters[i][1]);
-                fb.Click += delegate { _extractFilter = captured; RefreshMapAndLists(); };
+                fb.Click += delegate { SetExtractFilter(captured); RefreshMapAndLists(); };
                 _extractFilterButtons[captured] = fb;
                 _extractFilterPanel.Children.Add(fb);
             }
@@ -1795,7 +1819,8 @@ namespace TarkovOverlay
             _taskMapsBtn = CreateFilterButton("All maps");
             _taskMapsBtn.Click += delegate
             {
-                _state.TasksAllMaps = !_state.TasksAllMaps;
+                _state.TasksAllMaps = !TasksOfAllMaps;
+                _raidTasksOnly = false;
                 StateStore.Save(_state);
                 RefreshMapAndLists();
             };
@@ -2260,7 +2285,7 @@ namespace TarkovOverlay
                 _taskSearchBox.ToolTip = null;
             }
             int taskCount = (_activeMap != null) ? CountTasks() : 0;
-            int exCount = (_activeMap != null) ? _activeMap.Extracts.Count : 0;
+            int exCount = GetFilteredExtracts().Count; // The same ones as in the list; transits are not extracts
 
             if (_tabExtractsText != null)
             {
@@ -2298,9 +2323,9 @@ namespace TarkovOverlay
             }
             if (_taskMapsBtn != null)
             {
-                _taskMapsBtn.Content = _state.TasksAllMaps ? "All maps" : "This map";
+                _taskMapsBtn.Content = TasksOfAllMaps ? "All maps" : "This map";
                 _taskMapsBtn.Foreground = TextPrimaryBrush;
-                _taskMapsBtn.ToolTip = _state.TasksAllMaps ? "The list has the quests of every map, those of the open map first.\nClick to list only the open map." : "The list has only the quests of the open map.\nClick to list every map.";
+                _taskMapsBtn.ToolTip = TasksOfAllMaps ? "The list has the quests of every map, those of the open map first.\nClick to list only the open map." : "The list has only the quests of the open map.\nClick to list every map.";
             }
             foreach (KeyValuePair<string, Button> kv in _taskFilterButtons)
             {
@@ -3399,13 +3424,13 @@ namespace TarkovOverlay
 
         private List<TarkovMapData> OtherMapsToList()
         {
-            return !_state.TasksAllMaps ? new List<TarkovMapData>() : _maps.FindAll(delegate(TarkovMapData m) { return m != _activeMap; });
+            return !TasksOfAllMaps ? new List<TarkovMapData>() : _maps.FindAll(delegate(TarkovMapData m) { return m != _activeMap; });
         }
 
         // Next to one map's quests, those for any map are listed only while you have them, or when you search for one
         private List<MapTaskSpot> AnyMapTasksToList()
         {
-            return FilterTasks(_activeMap.AnyMapTasks).FindAll(delegate(MapTaskSpot t) { return _state.TasksAllMaps || _taskSearchQuery.Length > 0 || Quests.StatusOf(t.QuestId) == "active"; });
+            return FilterTasks(_activeMap.AnyMapTasks).FindAll(delegate(MapTaskSpot t) { return TasksOfAllMaps || _taskSearchQuery.Length > 0 || Quests.StatusOf(t.QuestId) == "active"; });
         }
 
         private UIElement CreateQuestHeader()
@@ -4378,7 +4403,7 @@ namespace TarkovOverlay
             {
                 _bottomListPanel.Children.Add(new TextBlock
                 {
-                    Text = "No matching tasks or quest items" + (_state.TasksAllMaps ? "" : " on " + _activeMap.Name) + "." + (_taskSearchQuery.Length > 0 && _taskFilter != "all" ? " \"All\" also searches the ones you finished." : ""),
+                    Text = "No matching tasks or quest items" + (TasksOfAllMaps ? "" : " on " + _activeMap.Name) + "." + (_taskSearchQuery.Length > 0 && _taskFilter != "all" ? " \"All\" also searches the ones you finished." : ""),
                     FontSize = 12.5,
                     Foreground = TextSecondaryBrush,
                     Margin = new Thickness(8, 12, 8, 8)
