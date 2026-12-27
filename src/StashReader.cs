@@ -13,8 +13,8 @@ namespace TarkovOverlay
     // One item as seen in an inventory screenshot
     public class StashItem
     {
-        public string Area { get; set; } // "stash", "gear" or "box:<number>"
-        public int X { get; set; }       // Column and row; for "gear" the place in the panel in pixels
+        public string Area { get; set; } // "stash" or "box:<number>"
+        public int X { get; set; }       // Column and row
         public int Y { get; set; }
         public int W { get; set; }       // Size in cells
         public int H { get; set; }
@@ -45,9 +45,8 @@ namespace TarkovOverlay
         public string Problem; // Set when nothing could be used
         public List<StashItem> Items = new List<StashItem>();
         public StashBox Box;   // An open container; the rest of the picture is then ignored, because the window covers it
-        public bool HasStash, HasGear;
+        public bool HasStash;
         public int Rows, FirstRow, LastRow; // Stash rows that are completely in view
-        public int GearFrom, GearTo;
         public HashSet<int> Unread = new HashSet<int>(); // Stash squares with something on them that was not read: row * 10 + column
         public HashSet<int> Hanging = new HashSet<int>(); // The unread squares of items that start above the picture
         public int CutOff;     // Items partly outside the picture
@@ -60,9 +59,6 @@ namespace TarkovOverlay
         private const double Cell = 84; // All sizes are for a 1440 pixels high picture
         private static readonly Rectangle GearPanel = new Rectangle(16, 67, 1610, 1199);
         private static readonly Rectangle StashPanel = new Rectangle(1687, 105, 841, 1157);
-        private static readonly HashSet<string> WornHeads = new HashSet<string> {
-            "EARPIECE", "HEADWEAR", "FACECOVER", "ARMBAND", "BODYARMOR", "EYEWEAR", "DOGTAG", "ONSLING", "HOLSTER", "ONBACK", "SHEATH", "SCABBARD", "TACTICALRIG", "BACKPACK", "POUCHES", "SECURECONTAINER" };
-
         private readonly HoverOcrScanner _scanner = new HoverOcrScanner();
         private readonly Dictionary<string, float[]> _pictures = new Dictionary<string, float[]>();
         private readonly object _lock = new object();
@@ -184,7 +180,8 @@ namespace TarkovOverlay
             foreach (Phrase p in phrases)
             {
                 bool inStash = p.Box.Left >= stash.Left && p.Box.Right <= stash.Right + 2;
-                Rectangle panel = container != null ? boxGrid : inStash ? stash : gear;
+                if (container == null && !inStash) continue; // What you wear and carry
+                Rectangle panel = container != null ? boxGrid : stash;
                 if (!panel.Contains(p.Box.Left + p.Box.Width / 2, p.Box.Top + p.Box.Height / 2)) continue;
                 Found f = Measure(p, panel);
                 if (f == null)
@@ -212,7 +209,6 @@ namespace TarkovOverlay
             }
 
             ReadStash(shot, found, phrases, full, stash);
-            ReadGear(shot, found, phrases, full, gear, stash);
             return shot;
         }
 
@@ -371,8 +367,6 @@ namespace TarkovOverlay
                     if (LineAt(y - o, right - cell + Px(6), right - Px(4), false)) bottom = y - o;
                     else if (LineAt(y + o, right - cell + Px(6), right - Px(4), false)) bottom = y + o;
                 }
-                // Slots for an armband and a dogtag are lower than a cell
-                if (k == 1 && bottom < 0 && LineAt(top + Px(62), right - cell, right - Px(4), false)) bottom = top + Px(62);
             }
             if (bottom < 0) return null;
             f.Box = Rectangle.FromLTRB(left, top, right, bottom);
@@ -450,10 +444,10 @@ namespace TarkovOverlay
             // The first of the buttons beside the stash is lit while no filter hides items
             int lit = 0, n = 0;
             for (int x = Px(1646) + _shift; x < Px(1676) + _shift; x++) { lit += _px.Max(x, Px(111)); n++; }
-            if (lit / n < 90) { shot.Problem = "A filter is on in your stash (the buttons left of it), so only your gear was read."; return; }
+            if (lit / n < 90) { shot.Problem = "A filter is on in your stash (the buttons left of it), so nothing was read. Click the top one and take another screenshot."; return; }
 
             double cell = Cell * _k, offset, length;
-            List<Found> found = all.FindAll(delegate(Found f) { return f.Box.Left >= stash.Left - Px(6); });
+            List<Found> found = all;
             if (found.Count == 0) return;
             // All items share one grid: the most common distance from a cell line is the grid's
             int[] votes = new int[(int)Math.Ceiling(cell) + 1];
@@ -546,26 +540,6 @@ namespace TarkovOverlay
             return mean > 48 || squares / n - mean * mean > 64;
         }
 
-        private void ReadGear(StashShot shot, List<Found> all, List<Phrase> phrases, Bitmap full, Rectangle gear, Rectangle stash)
-        {
-            double offset, length;
-            ReadScrollBar(Px(1627), gear, out offset, out length);
-            shot.HasGear = true;
-            shot.GearFrom = (int)Math.Round(offset / _k);
-            shot.GearTo = (int)Math.Round((offset + gear.Height) / _k);
-            foreach (Found f in all)
-            {
-                if (f.Box.Left >= stash.Left - Px(6)) continue;
-                if (f.Cut) { shot.CutOff++; continue; }
-                StashItem it = Identify(f, phrases, full);
-                if (it == null) continue;
-                it.Area = "gear";
-                it.X = (int)Math.Round(f.Box.Left / _k);
-                it.Y = (int)Math.Round((f.Box.Top - gear.Top + offset) / _k);
-                shot.Items.Add(it);
-            }
-        }
-
         // ==================== WHICH ITEM ====================
 
         private void Index(List<FleaItemResult> items)
@@ -609,15 +583,14 @@ namespace TarkovOverlay
         {
             int nameLight = 0;
             for (int y = f.Name.Box.Top; y < f.Name.Box.Bottom; y++) for (int x = f.Name.Box.Left; x < f.Name.Box.Right; x++) nameLight = Math.Max(nameLight, _px.Min(x, y));
-            if (nameLight < 135) return null; // A locked slot shows its item greyed out
+            if (nameLight < 135) return null;
 
-            string head = null, calibreText = "";
+            string calibreText = "";
             bool calibre = false, uses = false;
             int number = 0;
             foreach (Phrase p in phrases)
             {
                 int middle = p.Box.Top + p.Box.Height / 2;
-                if (p.Box.Left >= f.Box.Left - 2 && p.Box.Left < f.Box.Left + Px(14) && middle > f.Box.Top - Px(28) && middle < f.Box.Top - Px(5) && WornHeads.Contains(Letters(p.Text))) head = Letters(p.Text);
                 if (p == f.Name || !f.Box.Contains(p.Box.Left + p.Box.Width / 2, middle)) continue;
                 bool atBottom = p.Box.Bottom > f.Box.Bottom - Px(12);
                 foreach (string r in p.Readings)
@@ -631,8 +604,7 @@ namespace TarkovOverlay
                     else if (number == 0 && Regex.IsMatch(d, "^[0-9]{1,7}$")) int.TryParse(d, out number);
                 }
             }
-            if (head == "DOGTAG") return null; // Your own
-            bool worn = head != null, gun = calibre || head == "ONSLING" || head == "ONBACK" || head == "HOLSTER";
+            bool gun = calibre;
 
             StashItem it = new StashItem { Text = f.Name.Text, W = f.W, H = f.H };
             bool exact, dogtag = false;
@@ -641,7 +613,7 @@ namespace TarkovOverlay
             {
                 if (i.IsGun) return gun;
                 if (gun) return false;
-                return worn || (i.Width == f.W && i.Height == f.H) || (i.Width == f.H && i.Height == f.W);
+                return (i.Width == f.W && i.Height == f.H) || (i.Width == f.H && i.Height == f.W);
             });
             if (options.Count == 0 && exact && !gun)
             {
@@ -660,8 +632,6 @@ namespace TarkovOverlay
                 options = named.FindAll(delegate(FleaItemResult i) { return i.IsGun; }); // Its calibre was not read
                 gun = options.Count > 0;
             }
-            // Special slots show larger items in one square
-            if (options.Count == 0 && exact && f.Box.Right < Px(GearPanel.Right) && f.W == 1 && f.H == 1) { worn = true; options = named.FindAll(delegate(FleaItemResult i) { return !i.IsGun; }); }
             // Only loose ammo and money have a plain number, boxes of the same ammo do not
             if (number > 1 && !uses && options.Exists(delegate(FleaItemResult i) { return i.StackMax > 1; })) options.RemoveAll(delegate(FleaItemResult i) { return i.StackMax <= 1; });
             if (gun)
@@ -684,10 +654,10 @@ namespace TarkovOverlay
                 options = _items.FindAll(delegate(FleaItemResult i) { return i.Name.StartsWith("Dogtag", StringComparison.OrdinalIgnoreCase); });
                 dogtag = true;
             }
-            if (Log != null) Log("item " + string.Join("/", f.Name.Readings) + " " + f.W + "x" + f.H + (worn ? " worn" : "") + (gun ? " gun " + calibreText : "") + " options " + options.Count);
+            if (Log != null) Log("item " + string.Join("/", f.Name.Readings) + " " + f.W + "x" + f.H + (gun ? " gun " + calibreText : "") + " options " + options.Count);
             if (options.Count == 0) return null;
 
-            it.Ids = Rank(f, options, worn, exact, dogtag);
+            it.Ids = Rank(f, options, exact, dogtag);
             if (it.Ids.Count == 0) return null;
             if (dogtag) it.Text = "Dogtag";
 
@@ -697,7 +667,7 @@ namespace TarkovOverlay
                 if (number == 0) number = ReadNumber(full, f.Box);
                 it.Count = Math.Max(1, Math.Min(number, first.StackMax));
             }
-            ReadCheck(it, f, worn && gun);
+            ReadCheck(it, f);
             return it;
         }
 
@@ -731,7 +701,7 @@ namespace TarkovOverlay
         // ==================== PICTURES ====================
 
         // One ID when it is certain, otherwise the likely ones with the best first
-        private List<string> Rank(Found f, List<FleaItemResult> options, bool worn, bool exact, bool dogtag)
+        private List<string> Rank(Found f, List<FleaItemResult> options, bool exact, bool dogtag)
         {
             List<string> ids = new List<string>();
             if (options.Count == 1 && exact) { ids.Add(options[0].Id); return ids; }
@@ -739,7 +709,7 @@ namespace TarkovOverlay
             LoadPictures(options);
 
             List<KeyValuePair<double, FleaItemResult>> scored = new List<KeyValuePair<double, FleaItemResult>>();
-            foreach (FleaItemResult i in options) scored.Add(new KeyValuePair<double, FleaItemResult>(i.IsGun ? 0 : Likeness(f, i, worn), i));
+            foreach (FleaItemResult i in options) scored.Add(new KeyValuePair<double, FleaItemResult>(i.IsGun ? 0 : Likeness(f, i), i));
             scored.Sort(delegate(KeyValuePair<double, FleaItemResult> a, KeyValuePair<double, FleaItemResult> b)
             {
                 int c = b.Key.CompareTo(a.Key);
@@ -760,19 +730,13 @@ namespace TarkovOverlay
 
         private const int Fine = 16; // Points per cell when comparing
 
-        private double Likeness(Found f, FleaItemResult item, bool worn)
+        private double Likeness(Found f, FleaItemResult item)
         {
             float[] theirs = Picture(item);
             if (theirs == null) return 0;
             int w = item.Width * Fine, h = item.Height * Fine;
-            bool turned = !worn && f.W == item.Height && f.H == item.Width && f.W != f.H;
+            bool turned = f.W == item.Height && f.H == item.Width && f.W != f.H;
             Rectangle box = f.Box;
-            if (worn)
-            {
-                // Drawn as large as fits in the slot
-                double s = Math.Min(box.Width / (double)w, box.Height / (double)h);
-                box = new Rectangle(box.Left + (int)((box.Width - w * s) / 2), box.Top + (int)((box.Height - h * s) / 2), (int)(w * s), (int)(h * s));
-            }
             if (turned) { int t = w; w = h; h = t; }
 
             float[] ours = _px.Shrink(box, w, h);
@@ -890,12 +854,12 @@ namespace TarkovOverlay
         }
 
 
-        private void ReadCheck(StashItem it, Found f, bool heldGun)
+        private void ReadCheck(StashItem it, Found f)
         {
             DrawCheck();
             int s = _checkSize, bestX = 0, bestY = 0;
             double best = 0, shield = 0;
-            int left = f.Box.Right - Px(heldGun ? 46 : 28), top = Math.Max(f.Box.Top + Px(18), f.Box.Bottom - Px(heldGun ? 80 : 44));
+            int left = f.Box.Right - Px(28), top = Math.Max(f.Box.Top + Px(18), f.Box.Bottom - Px(44));
             for (int y = top; y + s <= f.Box.Bottom + 1; y++)
             {
                 for (int x = left; x + s <= f.Box.Right + 1; x++)

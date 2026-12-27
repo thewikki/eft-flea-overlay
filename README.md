@@ -67,7 +67,7 @@ Open the drawer at the bottom of the map and choose `Keys` for every key used on
 
 ## Stash
 
-Take a Tarkov screenshot of your character screen (`GEAR`) outside a raid. The overlay reads the stash on the right and everything you wear and carry on the left, and lists it under `Stash` in the drawer: how many you have, what it is worth, and which active quests want it. Scroll down and take another one until all rows are seen; the tab says which rows are missing. Every item is kept at its own row, so overlapping screenshots do not count twice, and a new screenshot replaces what was there.
+Take a Tarkov screenshot of your character screen (`GEAR`) outside a raid. The overlay reads the stash on the right (not what you wear or carry) and lists it under `Stash` in the drawer: how many you have, what it is worth, and which active quests want it. Scroll down and take another one until all rows are seen; the tab says which rows are missing. Every item is kept at its own row, so overlapping screenshots do not count twice, and a new screenshot replaces what was there.
 
 - `✓ found in raid` and `not found in raid` are counted separately. Quests that need found-in-raid items only get checked ones; other quests use unchecked items first. The mark is yellow when a quest you have now wants the item.
 - The boxes in `Items` fill in from your stash. One item is never used for two quests, and active quests go first.

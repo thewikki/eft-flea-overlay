@@ -298,7 +298,6 @@ namespace TarkovOverlay
             List<KeyValuePair<string, string>> areas = new List<KeyValuePair<string, string>>();
             areas.Add(new KeyValuePair<string, string>("", "Everything"));
             areas.Add(new KeyValuePair<string, string>("stash", "Stash"));
-            areas.Add(new KeyValuePair<string, string>("gear", "On you"));
             foreach (StashBox b in p.Boxes) areas.Add(new KeyValuePair<string, string>(b.Area, b.Name));
             foreach (KeyValuePair<string, string> a in areas)
             {
@@ -417,7 +416,6 @@ namespace TarkovOverlay
 
         private string PlaceOf(StashItem i)
         {
-            if (i.Area == "gear") return "on you";
             StashBox box = _stash.Of(Quests.Current).Boxes.Find(delegate(StashBox b) { return b.Area == i.Area; });
             return "in " + (box != null ? box.Name : "your stash") + ", row " + (i.Y + 1) + ", column " + (i.X + 1);
         }

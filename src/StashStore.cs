@@ -41,6 +41,8 @@ namespace TarkovOverlay
                 if (File.Exists(path)) _profiles = JsonSerializer.Deserialize<Dictionary<string, StashProfile>>(File.ReadAllText(path)) ?? _profiles;
             }
             catch { }
+            // The first version also kept what you wear and carry
+            foreach (StashProfile p in _profiles.Values) if (p != null) p.Items.RemoveAll(delegate(StashItem i) { return i.Area == "gear"; });
         }
 
         public StashProfile Of(string profile)
@@ -81,18 +83,17 @@ namespace TarkovOverlay
         {
             StashProfile p = Of(profile);
             if (shot.Box != null) AddBox(p, shot);
-            if (shot.HasGear) AddGear(p, shot);
             if (shot.HasStash) AddStash(p, shot);
             p.UpdatedUtc = DateTime.UtcNow;
             Save();
         }
 
         // A correction made by hand stays as long as the same thing is seen in the same place
-        private static void KeepCorrection(List<StashItem> old, StashItem now, int slack)
+        private static void KeepCorrection(List<StashItem> old, StashItem now)
         {
             StashItem o = old.Find(delegate(StashItem i)
             {
-                return i.ByHand && i.Area == now.Area && Math.Abs(i.X - now.X) <= slack && Math.Abs(i.Y - now.Y) <= slack && i.W == now.W && i.H == now.H;
+                return i.ByHand && i.Area == now.Area && i.X == now.X && i.Y == now.Y && i.W == now.W && i.H == now.H;
             });
             if (o == null || o.Ids.Count == 0) return;
             if (now.Ids.Count > 1 && now.Ids.Contains(o.Ids[0])) now.Ids = new List<string>(o.Ids);
@@ -139,29 +140,12 @@ namespace TarkovOverlay
             }
             foreach (StashItem i in seen)
             {
-                KeepCorrection(old, i, 0);
+                KeepCorrection(old, i);
                 p.Items.Add(i);
             }
             p.Rows = p.Rows > 0 && Math.Abs(p.Rows - shot.Rows) <= 1 ? Math.Max(p.Rows, last + 1) : shot.Rows;
             for (int r = first; r <= last; r++) if (!p.RowsSeen.Contains(r)) p.RowsSeen.Add(r);
             p.RowsSeen.RemoveAll(delegate(int r) { return r >= p.Rows; });
-        }
-
-        private static void AddGear(StashProfile p, StashShot shot)
-        {
-            List<StashItem> old = p.Items.FindAll(delegate(StashItem i) { return i.Area == "gear"; });
-            foreach (StashItem o in old)
-            {
-                int bottom = o.Y + o.H * 84;
-                if (o.Y >= shot.GearFrom - 20 && bottom <= shot.GearTo + 20) p.Items.Remove(o);
-            }
-            foreach (StashItem i in shot.Items)
-            {
-                if (i.Area != "gear") continue;
-                KeepCorrection(old, i, 6);
-                p.Items.RemoveAll(delegate(StashItem o) { return o.Area == "gear" && Math.Abs(o.X - i.X) < 20 && Math.Abs(o.Y - i.Y) < 20; });
-                p.Items.Add(i);
-            }
         }
 
         private static void AddBox(StashProfile p, StashShot shot)
@@ -192,7 +176,7 @@ namespace TarkovOverlay
             foreach (StashItem i in shot.Items)
             {
                 i.Area = box.Area;
-                KeepCorrection(old, i, 0);
+                KeepCorrection(old, i);
                 p.Items.Add(i);
             }
         }
