@@ -62,7 +62,9 @@ namespace TarkovOverlay
 
         public HoverOcrScanner()
         {
-            _engine = OcrEngine.TryCreateFromUserProfileLanguages();
+            // Some editions of Windows come without the part that reads text
+            try { _engine = OcrEngine.TryCreateFromUserProfileLanguages(); }
+            catch (Exception) { _engine = null; }
         }
 
         public bool IsAvailable
