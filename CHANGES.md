@@ -26,6 +26,9 @@ Rows marked **PR** are also in [pull request #1](https://github.com/Mattizzle360
 | Hostile extracts always recognised, `HOSTILE` / `NOT YOURS` beside names, lines name their extract, everything on The Lab in its right place, `Me` centers you from any zoom | ef9e63f | `ExtractListReader.cs`, `MapImageService.cs`, `MapWindow.cs` | |
 | Floor buttons on nine maps, a screenshot shows your floor, other floors faint | 6ec8779 | `MapFloors.cs`, `MapWindow.Floors.cs`, `MapImageService.cs` | |
 | Names of shops and buildings when zoomed in | 770aa93 | `MapNames.cs`, `MapWindow.Floors.cs` | |
+| PvP season prices (euro flea market, trader prices until it opens), quests and maps; follows the character you play | 7052b3b | `TarkovApiService.cs`, `Models.cs`, `OverlayWindow.cs` | |
+| Saved copy of tarkov.dev's data: faster start, works while the site is down | 7052b3b | `Http.cs`, `MapDataService.cs` | |
+| In a raid only your own extracts are on the map | 7052b3b | `MapWindow.cs` | |
 | Loot near you, Scav extracts on every map, unlock button | 9edda79 | `MapWindow.cs` | |
 
 ## Quests and items
