@@ -31,7 +31,7 @@ Install the .NET 10 SDK, then run `build.ps1` to produce `TarkovOverlay.exe`. Th
 
 ## Map layers
 
-`★ Tasks`, `Boss`, `UN`, `Keys` and `Loot` are hidden at first; click them to show them. The overlay remembers which ones were on (tray icon: `Remember Map Buttons`). Click them again to hide them (`Keys` and `Loot` need a window at least about 915 wide, or use the drawer). After a raid screenshot, possible PMC spawns 35-180 m away turn orange and the title shows the nearest one. These are fixed spawn points, not live players.
+`★ Tasks`, `Boss`, `UN`, `Keys` and `Loot` are hidden at first; click them to show or hide them. The overlay remembers which ones were on (tray icon: `Remember Map Buttons`). (`Keys` and `Loot` need a window at least about 915 wide, or use the drawer). After a raid screenshot, possible PMC spawns 35-180 m away turn orange and the title shows the nearest one. These are fixed spawn points, not live players.
 
 Labyrinth, Terminal and Icebreaker are included. tarkov.dev has no extracts or containers for Terminal yet, and Icebreaker shows only its lowest deck. The first time a map opens, its picture is downloaded, which takes a few seconds.
 
