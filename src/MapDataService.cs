@@ -172,6 +172,17 @@ namespace TarkovOverlay
         public List<MapKey> Keys { get; set; }
         public List<MapExtractPoint> Transits { get; set; }
         public List<MapLootGroup> Loot { get; set; }
+        // A task that can be done at several places counts once
+        public int TaskCount
+        {
+            get
+            {
+                HashSet<string> keys = new HashSet<string>();
+                foreach (MapTaskSpot t in Tasks) keys.Add(t.UniqueKey);
+                return keys.Count;
+            }
+        }
+
         public Dictionary<string, QuestInfo> Quests { get; set; } // Every quest in the game, shared by all maps
 
         public TarkovMapData()

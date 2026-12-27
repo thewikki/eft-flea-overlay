@@ -145,6 +145,17 @@ namespace TarkovOverlay
                     {
                         if (kv.Value.Status != "open") AddNeeded(kv.Key);
                     }
+                    // Some quests exist once for BEAR and once for USEC. One of them started or finished tells your side.
+                    string side = "";
+                    long newest = -1;
+                    foreach (KeyValuePair<string, QuestMark> kv in Profile(_save.Current).Marks)
+                    {
+                        QuestInfo q;
+                        if (kv.Value.Status == "open" || kv.Value.Time <= newest || !_catalog.TryGetValue(kv.Key, out q) || string.IsNullOrEmpty(q.Side)) continue;
+                        side = q.Side;
+                        newest = kv.Value.Time;
+                    }
+                    if (side.Length > 0) foreach (QuestInfo q in _catalog.Values) if (!string.IsNullOrEmpty(q.Side) && q.Side != side) _implied.Add(q.Id);
                 }
                 return _implied.Contains(questId) ? "done" : "open";
             }

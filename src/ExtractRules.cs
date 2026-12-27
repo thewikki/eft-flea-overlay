@@ -18,7 +18,7 @@ namespace TarkovOverlay
             { "customs|ZB-1013", "Pull the power lever in Warehouse 4, then open the door with the ZB-1013 key" },
             { "woods|Railway Bridge to Tarkov", "Needs the Woods minefield map" },
             { "woods|RUAF Gate", GreenFlares },
-            { "woods|ZB-014", GreenFlares },
+            { "woods|ZB-014", GreenFlares + "; the door needs the ZB-014 key" },
             { "woods|ZB-016", GreenFlares },
             { "shoreline|Climber's Trail", Climb },
             { "shoreline|Mountain Bunker", "Needs the note with code word Heartbeat" },
@@ -69,9 +69,18 @@ namespace TarkovOverlay
         {
             string note;
             if (Notes.TryGetValue(map + "|" + name + "|" + faction, out note) || Notes.TryGetValue(map + "|" + name, out note)) return note;
-            if (name.IndexOf("V-Ex", StringComparison.OrdinalIgnoreCase) >= 0) return "Costs about 5,000 roubles per player; 4 players at most, and it leaves once";
+            if (name.IndexOf("V-Ex", StringComparison.OrdinalIgnoreCase) >= 0) return "Costs roubles for each player: 5,000 by the wiki, 20,000 by tarkov.dev, and your Scav karma changes it; 4 players at most, and it leaves once";
             if (name.IndexOf("(Flare)", StringComparison.OrdinalIgnoreCase) >= 0) return "Fire a green flare into the sky in the flare area";
             if (name.IndexOf("(Co-op)", StringComparison.OrdinalIgnoreCase) >= 0) return "A PMC and a Scav must leave together";
+            return "";
+        }
+
+        // The word beside its name on the map, for what you must have brought with you
+        public static string TagFor(string note)
+        {
+            if (note.IndexOf("roubles", StringComparison.OrdinalIgnoreCase) >= 0 || note.IndexOf("euros", StringComparison.OrdinalIgnoreCase) >= 0) return "MONEY";
+            if (note.IndexOf(" keycard", StringComparison.OrdinalIgnoreCase) >= 0) return "KEYCARD";
+            if (note.IndexOf(" key", StringComparison.OrdinalIgnoreCase) >= 0) return "KEY";
             return "";
         }
 

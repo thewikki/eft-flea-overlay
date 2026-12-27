@@ -41,6 +41,8 @@ The overlay reads started, finished and failed quests from Tarkov's own log file
 
 Quests without an exact spot, such as "eliminate Scavs on Customs", are in the list of their map as `ANYWHERE ON THIS MAP`; quests that use an extract point to that extract. Active quests that work on every map are at the bottom under `ON ANY MAP`.
 
+A quest that can be done at any of several places is one line in the list, for example `2 POSSIBLE PLACES`; the map still shows each place, and a route uses the one that suits it best. Quests that exist once for BEAR and once for USEC show your side's version as soon as one of them is started or finished.
+
 ### One route for several quests
 
 Click `+` beside every quest you want to do in this raid. The map shows the shortest order from where you are (after a raid screenshot) past all of them to an extract, with numbered stops. The extract is the best one for the route; click another one on the map or under `Extracts` to end there instead. A quest that wants you to use a certain extract is always the last stop. `Done` goes on to the next stop, and finished quests leave the route by themselves. Distances are straight lines: walls, fences and minefields are not taken into account.
@@ -63,7 +65,7 @@ Tick the box when you have the items, or use `−` and `+` for part of them. Thi
 
 When the countdown before a raid starts, the overlay looks at the right side of the game screen about once a second, for up to 50 seconds, until it has read Tarkov's extract list. It works with the price checker off. The map then shows only those extracts (`This raid`; `PMC`, `Scav` and `All` bring the others back). If the list was missed, press `O` in game to show it and take a Tarkov screenshot while it is visible. Matching uses English names. Extracts that Tarkov lists in red (such as "Hostile to UN Force") are marked `HOSTILE TO YOU`. This is what the list said when it was read; if it changes during the raid, press `O` and take a screenshot again.
 
-Under each extract is what it needs: a key, a flare, money, a switch, no backpack. These notes come from the Escape from Tarkov wiki and can be out of date after a patch. Pick an extract to see its switches (blue `⚡`). Orange diamonds are transits to other maps.
+On the map, `MONEY`, `KEY` or `KEYCARD` beside an extract's name tells you to bring that. Under each extract is what it needs: a key, a flare, money, a switch, no backpack. These notes come from the Escape from Tarkov wiki and can be out of date after a patch. Pick an extract to see its switches (blue `⚡`). Orange diamonds are transits to other maps.
 
 After a raid screenshot, a dotted green line leads from you to the closest extract shown that is not hostile. Pick another extract or a task for a route to that one.
 

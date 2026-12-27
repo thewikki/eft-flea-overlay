@@ -2000,7 +2000,7 @@ namespace TarkovOverlay
                 DockPanel rowDock = new DockPanel();
                 TextBlock metaCount = new TextBlock
                 {
-                    Text = string.Format("{0}q", m.Tasks.Count),
+                    Text = string.Format("{0}q", m.TaskCount),
                     FontSize = 9,
                     Foreground = TextMutedBrush,
                     VerticalAlignment = VerticalAlignment.Center,
@@ -2277,7 +2277,7 @@ namespace TarkovOverlay
                     _notchSubLeftText.Foreground = TextSecondaryBrush;
                 }
 
-                _notchSubRightText.Text = CountText(_activeMap.Tasks.Count, "task") + " · " + CountText(_activeMap.Extracts.Count, "extract");
+                _notchSubRightText.Text = CountText(_activeMap.TaskCount, "task") + " · " + CountText(_activeMap.Extracts.Count, "extract");
                 return;
             }
 
@@ -2650,7 +2650,9 @@ namespace TarkovOverlay
                         matched = new TaskBuildingCluster { CenterX = ts.X, CenterZ = ts.Z };
                         clusters.Add(matched);
                     }
-                    matched.Spots.Add(ts);
+                    int same = matched.Spots.FindIndex(delegate(MapTaskSpot o) { return o.UniqueKey == ts.UniqueKey; });
+                    if (same < 0) matched.Spots.Add(ts);
+                    else if (_selectedTask == ts) matched.Spots[same] = ts;
                     if (ts.Kind == "quest_item") matched.HasQuestItem = true;
                     if (_pinnedTasks.Contains(ts.UniqueKey)) matched.HasPinned = true;
                     if (_selectedTask == ts) matched.HasSelected = true;
@@ -2870,6 +2872,15 @@ namespace TarkovOverlay
 
                 if (labeledNames.Add(ex.Name) || isSel)
                 {
+                    TextBlock label = new TextBlock
+                    {
+                        FontSize = isSel ? 9.5 : 8.0,
+                        FontWeight = isSel ? FontWeights.Bold : FontWeights.SemiBold,
+                        Foreground = isSel ? Brushes.White : color
+                    };
+                    label.Inlines.Add(new System.Windows.Documents.Run(ex.Name));
+                    string needs = ExtractRules.TagFor(ex.Note);
+                    if (needs.Length > 0) label.Inlines.Add(new System.Windows.Documents.Run("  " + needs) { Foreground = AppleYellowBrush, FontWeight = FontWeights.Bold });
                     Border lblBox = new Border
                     {
                         Background = isSel ? BrushFromHex("#EC000000") : BrushFromHex("#CC05070A"),
@@ -2878,13 +2889,7 @@ namespace TarkovOverlay
                         CornerRadius = new CornerRadius(5),
                         Padding = new Thickness(4.5, 1, 4.5, 1),
                         IsHitTestVisible = false,
-                        Child = new TextBlock
-                        {
-                            Text = ex.Name,
-                            FontSize = isSel ? 9.5 : 8.0,
-                            FontWeight = isSel ? FontWeights.Bold : FontWeights.SemiBold,
-                            Foreground = isSel ? Brushes.White : color
-                        }
+                        Child = label
                     };
                     lblBox.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                     double lx = Math.Max(10, Math.Min(cw - lblBox.DesiredSize.Width - 10, p.X + 7));
@@ -3170,13 +3175,13 @@ namespace TarkovOverlay
 
         private int CountTasks(bool activeOnly)
         {
-            int n = 0;
+            HashSet<string> keys = new HashSet<string>();
             foreach (MapTaskSpot ts in _activeMap.Tasks)
             {
                 string status = Quests.StatusOf(ts.QuestId);
-                if (activeOnly ? status == "active" : status != "done") n++;
+                if (activeOnly ? status == "active" : status != "done") keys.Add(ts.UniqueKey);
             }
-            return n;
+            return keys.Count;
         }
 
         private UIElement CreateQuestHeader()
@@ -3883,11 +3888,47 @@ namespace TarkovOverlay
             }
         }
 
+        // A task with several possible places, or the BEAR and USEC version of one, is one line: an active one first, then the closest
+        private List<MapTaskSpot> OnePerTask(List<MapTaskSpot> spots, Dictionary<string, int> places)
+        {
+            bool hasPos = HasLivePositionOnActiveMap();
+            Dictionary<string, List<MapTaskSpot>> groups = new Dictionary<string, List<MapTaskSpot>>();
+            List<string> order = new List<string>();
+            foreach (MapTaskSpot t in spots)
+            {
+                if (!groups.ContainsKey(t.UniqueKey))
+                {
+                    groups[t.UniqueKey] = new List<MapTaskSpot>();
+                    order.Add(t.UniqueKey);
+                }
+                groups[t.UniqueKey].Add(t);
+            }
+            List<MapTaskSpot> list = new List<MapTaskSpot>();
+            foreach (string key in order)
+            {
+                MapTaskSpot best = null;
+                double bestScore = 0;
+                List<MapTaskSpot> apart = new List<MapTaskSpot>();
+                foreach (MapTaskSpot t in groups[key])
+                {
+                    if (!apart.Exists(delegate(MapTaskSpot o) { return Dist2D(o.X, o.Z, t.X, t.Z) < 3; })) apart.Add(t);
+                    double score = _selectedTask == t ? -2e6 : (Quests.StatusOf(t.QuestId) == "active" ? -1e6 : 0) + (hasPos ? Dist2D(_lastLocation.X, _lastLocation.Z, t.X, t.Z) : 0);
+                    if (best != null && score >= bestScore) continue;
+                    best = t;
+                    bestScore = score;
+                }
+                places[key] = apart.Count;
+                list.Add(best);
+            }
+            return list;
+        }
+
         private void RebuildTaskList()
         {
             bool hasPos = HasLivePositionOnActiveMap();
             double myBearing = hasPos ? _activeMap.WorldYawToCompassBearing(_lastLocation.WorldYawDeg) : 0;
-            List<MapTaskSpot> items = FilterTasks(_activeMap.Tasks);
+            Dictionary<string, int> places = new Dictionary<string, int>();
+            List<MapTaskSpot> items = OnePerTask(FilterTasks(_activeMap.Tasks), places);
             _bottomListPanel.Children.Add(CreateQuestHeader());
             MapRoute route = PlanRoute();
             AddRouteList(route);
@@ -3914,7 +3955,7 @@ namespace TarkovOverlay
             });
 
             // Quests for any map only while you have them, or when you search for one
-            List<MapTaskSpot> anywhere = FilterTasks(_activeMap.AnyMapTasks).FindAll(delegate(MapTaskSpot t) { return _taskSearchQuery.Length > 0 || Quests.StatusOf(t.QuestId) == "active"; });
+            List<MapTaskSpot> anywhere = OnePerTask(FilterTasks(_activeMap.AnyMapTasks), places).FindAll(delegate(MapTaskSpot t) { return _taskSearchQuery.Length > 0 || Quests.StatusOf(t.QuestId) == "active"; });
             anywhere.Sort(delegate(MapTaskSpot a, MapTaskSpot b) { return string.Compare(a.TaskName, b.TaskName, StringComparison.OrdinalIgnoreCase); });
             int here = items.Count;
             items.AddRange(anywhere);
@@ -4055,6 +4096,10 @@ namespace TarkovOverlay
                     });
                 }
 
+                string extra = places[ts.UniqueKey] > 1 ? "  " + places[ts.UniqueKey] + " POSSIBLE PLACES" : "";
+                QuestInfo info;
+                if (_activeMap.Quests.TryGetValue(ts.QuestId, out info) && !string.IsNullOrEmpty(info.Side) && !_activeMap.Tasks.Exists(delegate(MapTaskSpot o) { return o.UniqueKey == captured.UniqueKey && o.QuestId != captured.QuestId; })) extra += "  " + info.Side + " ONLY";
+                if (extra.Length > 0) topLine.Children.Add(new TextBlock { Text = extra, FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = TextSecondaryBrush, VerticalAlignment = VerticalAlignment.Center, ToolTip = places[ts.UniqueKey] > 1 ? "You can do this at any of them. Distance and route use the best one." : null });
                 if (Quests.StatusOf(ts.QuestId) == "active")
                 {
                     topLine.Children.Add(new TextBlock { Text = "  ACTIVE", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = AppleOrangeBrush, VerticalAlignment = VerticalAlignment.Center });

@@ -6,35 +6,31 @@ namespace TarkovOverlay
     public class RoutePlan
     {
         public List<int> Order = new List<int>(); // Indexes of the stops
+        public List<int> Place = new List<int>(); // Which of its places, for each stop in that order
         public int End = -1;                      // Index of the extract, or -1
         public double Length;
     }
 
-    // The shortest way past all stops to one of the extracts, in straight lines
+    // The shortest way past all stops to one of the extracts, in straight lines. A stop can have several places; one of them is enough.
     public static class RoutePlanner
     {
         private const int ExactUpTo = 12;
 
         // start is null while your position is not known; the route then begins at the best stop
-        public static RoutePlan Plan(WorldPoint2D? start, IList<WorldPoint2D> stops, IList<WorldPoint2D> ends)
+        public static RoutePlan Plan(WorldPoint2D? start, IList<List<WorldPoint2D>> stops, IList<WorldPoint2D> ends)
         {
-            int n = stops.Count;
             RoutePlan plan = new RoutePlan();
-            double[] first = new double[n], last = new double[n];
-            int[] exit = new int[n];
-            for (int i = 0; i < n; i++)
-            {
-                first[i] = start == null ? 0 : Distance(start.Value, stops[i]);
-                exit[i] = Closest(stops[i], ends, out last[i]);
-            }
-            if (n == 0)
+            if (stops.Count == 0)
             {
                 if (start != null) plan.End = Closest(start.Value, ends, out plan.Length);
                 return plan;
             }
-            plan.Order = n <= ExactUpTo ? Exact(stops, first, last) : Improve(stops, first, last);
-            plan.End = exit[plan.Order[n - 1]];
-            plan.Length = Length(plan.Order, stops, first, last);
+            if (stops.Count <= ExactUpTo) plan.Order = Exact(start, stops, ends);
+            else plan.Order = Improve(start, stops, ends);
+            plan.Length = Walk(start, plan.Order, stops, ends, plan.Place);
+            WorldPoint2D last = stops[plan.Order[plan.Order.Count - 1]][plan.Place[plan.Place.Count - 1]];
+            double ignored;
+            plan.End = Closest(last, ends, out ignored);
             return plan;
         }
 
@@ -58,32 +54,74 @@ namespace TarkovOverlay
             return best;
         }
 
-        private static double Length(List<int> order, IList<WorldPoint2D> stops, double[] first, double[] last)
+        // Length of the stops in this order with the best place for each, which goes into places when that is given
+        private static double Walk(WorldPoint2D? start, List<int> order, IList<List<WorldPoint2D>> stops, IList<WorldPoint2D> ends, List<int> places)
         {
-            double sum = first[order[0]] + last[order[order.Count - 1]];
-            for (int i = 1; i < order.Count; i++) sum += Distance(stops[order[i - 1]], stops[order[i]]);
-            return sum;
+            double[] cost = null;
+            int[][] before = new int[order.Count][];
+            for (int i = 0; i < order.Count; i++)
+            {
+                List<WorldPoint2D> here = stops[order[i]];
+                double[] next = new double[here.Count];
+                before[i] = new int[here.Count];
+                for (int p = 0; p < here.Count; p++)
+                {
+                    if (i == 0) { next[p] = start == null ? 0 : Distance(start.Value, here[p]); continue; }
+                    next[p] = double.MaxValue;
+                    List<WorldPoint2D> from = stops[order[i - 1]];
+                    for (int f = 0; f < from.Count; f++)
+                    {
+                        double c = cost[f] + Distance(from[f], here[p]);
+                        if (c >= next[p]) continue;
+                        next[p] = c;
+                        before[i][p] = f;
+                    }
+                }
+                cost = next;
+            }
+            int at = 0;
+            double best = double.MaxValue;
+            for (int p = 0; p < cost.Length; p++)
+            {
+                double leave;
+                Closest(stops[order[order.Count - 1]][p], ends, out leave);
+                if (cost[p] + leave >= best) continue;
+                best = cost[p] + leave;
+                at = p;
+            }
+            if (places == null) return best;
+            for (int i = order.Count - 1; i >= 0; i--)
+            {
+                places.Insert(0, at);
+                at = before[i][at];
+            }
+            return best;
         }
 
-        // Best way to have visited each set of stops, for every stop it can end at
-        private static List<int> Exact(IList<WorldPoint2D> stops, double[] first, double[] last)
+        // Best way to have visited each set of stops, for every place it can end at
+        private static List<int> Exact(WorldPoint2D? start, IList<List<WorldPoint2D>> stops, IList<WorldPoint2D> ends)
         {
             int n = stops.Count, sets = 1 << n;
-            double[,] cost = new double[sets, n];
-            int[,] before = new int[sets, n];
+            List<WorldPoint2D> spots = new List<WorldPoint2D>();
+            List<int> stopOf = new List<int>();
+            for (int i = 0; i < n; i++) foreach (WorldPoint2D p in stops[i]) { spots.Add(p); stopOf.Add(i); }
+            int m = spots.Count;
+            double[,] cost = new double[sets, m], between = new double[m, m];
+            int[,] before = new int[sets, m];
+            for (int a = 0; a < m; a++) for (int b = 0; b < m; b++) between[a, b] = Distance(spots[a], spots[b]);
             for (int set = 1; set < sets; set++)
             {
-                for (int to = 0; to < n; to++)
+                for (int to = 0; to < m; to++)
                 {
                     cost[set, to] = double.MaxValue;
                     before[set, to] = -1;
-                    if ((set & (1 << to)) == 0) continue;
-                    int rest = set & ~(1 << to);
-                    if (rest == 0) { cost[set, to] = first[to]; continue; }
-                    for (int from = 0; from < n; from++)
+                    if ((set & (1 << stopOf[to])) == 0) continue;
+                    int rest = set & ~(1 << stopOf[to]);
+                    if (rest == 0) { cost[set, to] = start == null ? 0 : Distance(start.Value, spots[to]); continue; }
+                    for (int from = 0; from < m; from++)
                     {
-                        if ((rest & (1 << from)) == 0) continue;
-                        double c = cost[rest, from] + Distance(stops[from], stops[to]);
+                        if ((rest & (1 << stopOf[from])) == 0) continue;
+                        double c = cost[rest, from] + between[from, to];
                         if (c >= cost[set, to]) continue;
                         cost[set, to] = c;
                         before[set, to] = from;
@@ -91,35 +129,51 @@ namespace TarkovOverlay
                 }
             }
             int at = 0, all = sets - 1;
-            for (int i = 1; i < n; i++) if (cost[all, i] + last[i] < cost[all, at] + last[at]) at = i;
+            double best = double.MaxValue;
+            for (int i = 0; i < m; i++)
+            {
+                double leave;
+                Closest(spots[i], ends, out leave);
+                if (cost[all, i] + leave >= best) continue;
+                best = cost[all, i] + leave;
+                at = i;
+            }
             List<int> order = new List<int>();
             while (at >= 0)
             {
-                order.Insert(0, at);
+                order.Insert(0, stopOf[at]);
                 int previous = before[all, at];
-                all &= ~(1 << at);
+                all &= ~(1 << stopOf[at]);
                 at = previous;
             }
             return order;
         }
 
         // Too many stops to try everything: always the closest next one, then turn parts around while that helps
-        private static List<int> Improve(IList<WorldPoint2D> stops, double[] first, double[] last)
+        private static List<int> Improve(WorldPoint2D? start, IList<List<WorldPoint2D>> stops, IList<WorldPoint2D> ends)
         {
             List<int> left = new List<int>(), order = new List<int>();
             for (int i = 0; i < stops.Count; i++) left.Add(i);
+            WorldPoint2D at = start ?? stops[0][0];
             while (left.Count > 0)
             {
-                int best = left[0];
+                int best = -1;
+                double bestDistance = 0;
+                WorldPoint2D there = at;
                 foreach (int i in left)
                 {
-                    double a = order.Count == 0 ? first[i] : Distance(stops[order[order.Count - 1]], stops[i]);
-                    double b = order.Count == 0 ? first[best] : Distance(stops[order[order.Count - 1]], stops[best]);
-                    if (a < b) best = i;
+                    double d;
+                    int p = Closest(at, stops[i], out d);
+                    if (best >= 0 && d >= bestDistance) continue;
+                    best = i;
+                    bestDistance = d;
+                    there = stops[i][p];
                 }
                 order.Add(best);
                 left.Remove(best);
+                at = there;
             }
+            double length = Walk(start, order, stops, ends, null);
             bool better = true;
             while (better)
             {
@@ -128,9 +182,9 @@ namespace TarkovOverlay
                 {
                     for (int j = i + 1; j < order.Count; j++)
                     {
-                        double old = Length(order, stops, first, last);
                         order.Reverse(i, j - i + 1);
-                        if (Length(order, stops, first, last) < old - 0.01) better = true;
+                        double now = Walk(start, order, stops, ends, null);
+                        if (now < length - 0.01) { length = now; better = true; }
                         else order.Reverse(i, j - i + 1);
                     }
                 }

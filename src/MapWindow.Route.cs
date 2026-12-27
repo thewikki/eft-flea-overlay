@@ -10,7 +10,7 @@ namespace TarkovOverlay
     // One route past several quests to an extract
     public partial class MapWindow
     {
-        private readonly List<MapTaskSpot> _routePicks = new List<MapTaskSpot>();
+        private readonly List<string> _routePicks = new List<string>(); // MapTaskSpot.UniqueKey
         private string _routeMap = "";
         private Button _routeDoneBtn;
 
@@ -26,22 +26,22 @@ namespace TarkovOverlay
 
         private bool OnRoute(MapTaskSpot t)
         {
-            return RoutePicks().Contains(t);
+            return RoutePicks().Exists(delegate(List<MapTaskSpot> g) { return g[0].UniqueKey == t.UniqueKey; });
         }
 
-        // What is picked on this map. Finished quests drop out.
-        private List<MapTaskSpot> RoutePicks()
+        // What is picked on this map, each with all its possible places. Finished quests drop out.
+        private List<List<MapTaskSpot>> RoutePicks()
         {
-            if (_activeMap == null || _routeMap != _activeMap.NormalizedName) return new List<MapTaskSpot>();
-            for (int i = _routePicks.Count - 1; i >= 0; i--)
+            List<List<MapTaskSpot>> picks = new List<List<MapTaskSpot>>();
+            if (_activeMap == null || _routeMap != _activeMap.NormalizedName) return picks;
+            for (int i = 0; i < _routePicks.Count; i++)
             {
-                // The map data can have been loaded again since
-                MapTaskSpot p = _routePicks[i];
-                MapTaskSpot now = _activeMap.Tasks.Contains(p) ? p : _activeMap.Tasks.Find(delegate(MapTaskSpot t) { return t.QuestId == p.QuestId && t.UniqueKey == p.UniqueKey && Math.Abs(t.X - p.X) < 1 && Math.Abs(t.Z - p.Z) < 1; });
-                if (now == null || Quests.StatusOf(now.QuestId) == "done") _routePicks.RemoveAt(i);
-                else _routePicks[i] = now;
+                string key = _routePicks[i];
+                List<MapTaskSpot> places = _activeMap.Tasks.FindAll(delegate(MapTaskSpot t) { return !t.NoPlace && t.UniqueKey == key && Quests.StatusOf(t.QuestId) != "done"; });
+                if (places.Count > 0) picks.Add(places);
+                else _routePicks.RemoveAt(i--);
             }
-            return _routePicks;
+            return picks;
         }
 
         private void ToggleRoute(MapTaskSpot t)
@@ -52,7 +52,7 @@ namespace TarkovOverlay
                 _routePicks.Clear();
                 _routeMap = _activeMap.NormalizedName;
             }
-            if (!RoutePicks().Remove(t)) _routePicks.Add(t);
+            if (!_routePicks.Remove(t.UniqueKey)) _routePicks.Add(t.UniqueKey);
             _selectedTask = null;
             _selectedKey = null;
             RefreshMapAndLists();
@@ -66,15 +66,16 @@ namespace TarkovOverlay
 
         private MapRoute PlanRoute()
         {
-            List<MapTaskSpot> picks = RoutePicks();
+            List<List<MapTaskSpot>> picks = RoutePicks();
             if (picks.Count == 0) return null;
             MapRoute route = new MapRoute();
             WorldPoint2D? start = null;
             if (HasLivePositionOnActiveMap()) start = new WorldPoint2D(_lastLocation.X, _lastLocation.Z);
 
             // Leaving is always last, and you can only do it once
-            route.EndQuest = picks.Find(delegate(MapTaskSpot t) { return t.Kind == "extract"; });
-            List<MapTaskSpot> stops = picks.FindAll(delegate(MapTaskSpot t) { return t.Kind != "extract"; });
+            List<MapTaskSpot> leave = picks.Find(delegate(List<MapTaskSpot> g) { return g[0].Kind == "extract"; });
+            if (leave != null) route.EndQuest = leave[0];
+            List<List<MapTaskSpot>> stops = picks.FindAll(delegate(List<MapTaskSpot> g) { return g[0].Kind != "extract"; });
             List<MapExtractPoint> exits = new List<MapExtractPoint>();
             if (route.EndQuest != null)
             {
@@ -84,12 +85,13 @@ namespace TarkovOverlay
             else if (_selectedExtract != null) exits.Add(_selectedExtract);
             else exits = GetFilteredExtracts().FindAll(delegate(MapExtractPoint e) { return !IsHostile(e); });
 
-            RoutePlan plan = RoutePlanner.Plan(start, stops.ConvertAll(delegate(MapTaskSpot t) { return new WorldPoint2D(t.X, t.Z); }), exits.ConvertAll(delegate(MapExtractPoint e) { return new WorldPoint2D(e.X, e.Z); }));
+            RoutePlan plan = RoutePlanner.Plan(start, stops.ConvertAll(delegate(List<MapTaskSpot> g) { return g.ConvertAll(delegate(MapTaskSpot t) { return new WorldPoint2D(t.X, t.Z); }); }), exits.ConvertAll(delegate(MapExtractPoint e) { return new WorldPoint2D(e.X, e.Z); }));
             WorldPoint2D? at = start;
-            foreach (int i in plan.Order)
+            for (int i = 0; i < plan.Order.Count; i++)
             {
-                WorldPoint2D p = new WorldPoint2D(stops[i].X, stops[i].Z);
-                route.Stops.Add(stops[i]);
+                MapTaskSpot stop = stops[plan.Order[i]][plan.Place[i]];
+                WorldPoint2D p = new WorldPoint2D(stop.X, stop.Z);
+                route.Stops.Add(stop);
                 route.Legs.Add(at == null ? -1 : RoutePlanner.Distance(at.Value, p));
                 at = p;
             }
@@ -115,7 +117,7 @@ namespace TarkovOverlay
         private Button CreateRouteButton(MapTaskSpot t, MapRoute route)
         {
             bool on = OnRoute(t);
-            int stop = route == null ? -1 : route.Stops.IndexOf(t);
+            int stop = route == null ? -1 : route.Stops.FindIndex(delegate(MapTaskSpot o) { return o.UniqueKey == t.UniqueKey; });
             Button b = CreateInlineTextButton(!on ? "+" : stop >= 0 ? (stop + 1).ToString() : "⚑", 13, FontWeights.Bold);
             b.MinWidth = 20;
             b.Padding = new Thickness(3, 0, 3, 0);
@@ -169,7 +171,7 @@ namespace TarkovOverlay
                 if (change != null) change.Foreground = AppleBlueBrush;
                 AddRouteLine("⚑", route.EndName, how + (route.EndNote.Length > 0 ? " · " + route.EndNote : ""), route.Legs[route.Legs.Count - 1], AppleGreenBrush, change);
             }
-            if (RoutePicks().FindAll(delegate(MapTaskSpot t) { return t.Kind == "extract"; }).Count > 1) AddItemNote("You picked more than one extract quest. One raid can only finish one of them.", AppleOrangeBrush);
+            if (RoutePicks().FindAll(delegate(List<MapTaskSpot> g) { return g[0].Kind == "extract"; }).Count > 1) AddItemNote("You picked more than one extract quest. One raid can only finish one of them.", AppleOrangeBrush);
             AddItemHeading("ALL TASKS");
         }
 
