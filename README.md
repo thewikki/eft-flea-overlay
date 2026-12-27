@@ -77,7 +77,7 @@ When the countdown before a raid starts, the overlay looks at the right side of 
 
 On the map, `MONEY`, `KEY` or `KEYCARD` beside an extract's name tells you to bring that. Under each extract is what it needs: a key, a flare, money, a switch, no backpack. These notes come from the Escape from Tarkov wiki and can be out of date after a patch. Pick an extract to see its switches (blue `⚡`). Orange diamonds are transits to other maps.
 
-After a raid screenshot, a dotted green line leads from you to the closest extract shown that is not hostile. Pick another extract or a task for a route to that one.
+After a raid screenshot, a dotted green line leads from you to the closest extract that needs nothing: no key, money, partner, flare, switch or waiting. When one that does need something is closer, a dotted orange line leads there. Hostile extracts are left out; a UN checkpoint counts as free only after this raid's extract list was read. A route also ends at an extract that needs nothing. Pick another extract or a task for a route to that one.
 
 A map locks when a raid starts and unlocks when it ends. If it is still locked in the main menu, open the map list and click `I'm in the main menu: unlock`. Picking a map in the menu is only a preview.
 

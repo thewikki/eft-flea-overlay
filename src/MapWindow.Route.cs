@@ -83,7 +83,11 @@ namespace TarkovOverlay
                 if (wanted != null) exits.Add(wanted);
             }
             else if (_selectedExtract != null) exits.Add(_selectedExtract);
-            else exits = GetFilteredExtracts().FindAll(delegate(MapExtractPoint e) { return !IsHostile(e); });
+            else
+            {
+                exits = GetFilteredExtracts().FindAll(IsFreeExtract);
+                if (exits.Count == 0) exits = GetFilteredExtracts().FindAll(delegate(MapExtractPoint e) { return !IsHostile(e); });
+            }
 
             RoutePlan plan = RoutePlanner.Plan(start, stops.ConvertAll(delegate(List<MapTaskSpot> g) { return g.ConvertAll(delegate(MapTaskSpot t) { return new WorldPoint2D(t.X, t.Z); }); }), exits.ConvertAll(delegate(MapExtractPoint e) { return new WorldPoint2D(e.X, e.Z); }));
             WorldPoint2D? at = start;

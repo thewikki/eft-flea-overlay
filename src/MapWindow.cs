@@ -3038,21 +3038,12 @@ namespace TarkovOverlay
             }
             else if (hasPos && visibleExtracts.Count > 0)
             {
-                // Nothing picked: dotted line to the closest extract
+                // Nothing picked: green dotted line to the closest extract that needs nothing, orange to one that needs something and is closer
                 Point pYou = toCanvas(_lastLocation.X, _lastLocation.Z);
                 MapExtractPoint closest = ClosestExtract(visibleExtracts);
-                Point pDst = toCanvas(closest.X, closest.Z);
-                foreach (bool outline in new bool[] { true, false })
-                {
-                    double size = outline ? 6.5 : 4.0;
-                    _mapCanvas.Children.Add(new Line
-                    {
-                        X1 = pYou.X, Y1 = pYou.Y, X2 = pDst.X, Y2 = pDst.Y,
-                        Stroke = outline ? BrushFromHex("#CC000000") : AppleGreenBrush, StrokeThickness = size,
-                        StrokeDashArray = new DoubleCollection { 0, 9.0 / size }, // Gaps are counted in line widths
-                        StrokeDashCap = PenLineCap.Round, IsHitTestVisible = false
-                    });
-                }
+                MapExtractPoint sooner = visibleExtracts.Find(delegate(MapExtractPoint e) { return !IsHostile(e); });
+                if (sooner != null && !IsFreeExtract(sooner)) DrawDottedLine(pYou, toCanvas(sooner.X, sooner.Z), AppleOrangeBrush);
+                if (sooner != closest || IsFreeExtract(closest)) DrawDottedLine(pYou, toCanvas(closest.X, closest.Z), IsFreeExtract(closest) ? AppleGreenBrush : AppleRedBrush);
             }
 
             // 8. Glowing YOU Pin + Exact Projected Vision Cone
@@ -3370,19 +3361,37 @@ namespace TarkovOverlay
             return ex.Faction == "pmc" ? AppleGreenBrush : (ex.Faction == "scav" ? AppleCyanBrush : AppleYellowBrush);
         }
 
-        // The list is sorted by distance. Extracts that are hostile to you are used only when nothing else is left
         private static string CountText(int n, string word)
         {
             return n + " " + word + (n == 1 ? "" : "s");
         }
 
+        // You can simply walk out there: no key, money, partner, flare, switch or fixed time
+        private bool IsFreeExtract(MapExtractPoint ex)
+        {
+            // UN checkpoints can be hostile to you, which only the list of this raid tells
+            return !IsHostile(ex) && ex.Note.Length == 0 && (HasRaidExtracts() || !ex.Name.StartsWith("UN ", StringComparison.Ordinal));
+        }
+
+        // The list is sorted by distance. One that needs something is used only when there is no other, and a hostile one only when nothing else is left
         private MapExtractPoint ClosestExtract(List<MapExtractPoint> extracts)
         {
-            foreach (MapExtractPoint ex in extracts)
+            return extracts.Find(IsFreeExtract) ?? extracts.Find(delegate(MapExtractPoint e) { return !IsHostile(e); }) ?? (extracts.Count > 0 ? extracts[0] : null);
+        }
+
+        private void DrawDottedLine(Point from, Point to, Brush color)
+        {
+            foreach (bool outline in new bool[] { true, false })
             {
-                if (!IsHostile(ex)) return ex;
+                double size = outline ? 6.5 : 4.0;
+                _mapCanvas.Children.Add(new Line
+                {
+                    X1 = from.X, Y1 = from.Y, X2 = to.X, Y2 = to.Y,
+                    Stroke = outline ? BrushFromHex("#CC000000") : color, StrokeThickness = size,
+                    StrokeDashArray = new DoubleCollection { 0, 9.0 / size }, // Gaps are counted in line widths
+                    StrokeDashCap = PenLineCap.Round, IsHitTestVisible = false
+                });
             }
-            return extracts.Count > 0 ? extracts[0] : null;
         }
 
         private void AddMapLabel(string text, Brush border, Point p, double cw, double ch, double topPad, double bottomPad)

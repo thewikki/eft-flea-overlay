@@ -10,6 +10,8 @@ namespace TarkovOverlay
         private const string GreenFlares = "Only open while green flares burn there";
         private const string Climb = "Needs a Red Rebel ice pick and paracord, and no body armor";
 
+        private const string NotOnWiki = "Not on the wiki, so it may need something";
+
         private static readonly Dictionary<string, string> Notes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             { "customs|Old Gas Station|pmc", GreenFlares },
@@ -48,7 +50,21 @@ namespace TarkovOverlay
             { "the-lab|Ventilation Shaft", "No backpack allowed" },
             { "the-labyrinth|Ariadne's Path", "Needs the Ariadne symbol key" },
             { "the-labyrinth|The Way Up", "Only opens 15 minutes after the raid starts" },
-            { "icebreaker|Helicopter", "Fire a green flare in the flare area; costs 2,400 euros per player" }
+            { "icebreaker|Helicopter", "Fire a green flare in the flare area; costs 2,400 euros per player" },
+            { "customs|RUAF Roadblock", NotOnWiki },
+            { "woods|Village Ford", NotOnWiki },
+            { "woods|Abandoned UN Post", NotOnWiki },
+            { "ground-zero|UN Roadblock South", NotOnWiki },
+            { "ground-zero|Meat Truck Hatch", NotOnWiki },
+            { "shoreline|Rock Passage", NotOnWiki },
+            { "shoreline|CCP Temporary", NotOnWiki },
+            { "shoreline|Cliff Descent", NotOnWiki },
+            { "interchange|Exit to Railway", NotOnWiki },
+            { "interchange|Roadside Pipeline", NotOnWiki },
+            { "interchange|Hole in the Fence", NotOnWiki },
+            { "streets-of-tarkov|Scav Checkpoint", NotOnWiki },
+            { "lighthouse|Passage to Shoreline", NotOnWiki },
+            { "factory|Gate 2", NotOnWiki }
         };
 
         private static readonly Dictionary<string, string[]> SwitchNames = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
