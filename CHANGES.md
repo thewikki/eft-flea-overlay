@@ -22,6 +22,7 @@ Rows marked **PR** are also in [pull request #1](https://github.com/Mattizzle360
 | Loot layer and legend, transits, what each extract needs, Labyrinth, Terminal and Icebreaker | bf1b7db, d8fb7aa | `ExtractRules.cs`, `MapDataService.cs` | |
 | UN spawn places | aafa37c, f9af9b3, 3f34718 | `MapDataService.cs`, `MapWindow.cs` | |
 | `MONEY` / `KEY` / `KEYCARD` beside extract names | f789a9e | `ExtractRules.cs` | |
+| Green line to the closest extract that needs nothing, orange line to a closer one that does | c547c78 | `MapWindow.cs`, `ExtractRules.cs`, `MapWindow.Route.cs` | |
 | Loot near you, Scav extracts on every map, unlock button | 9edda79 | `MapWindow.cs` | |
 
 ## Quests and items
