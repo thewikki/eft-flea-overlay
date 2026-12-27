@@ -208,6 +208,7 @@ namespace TarkovOverlay
         private Border _tabTasksUnderline;
         private StackPanel _extractFilterPanel;
         private StackPanel _taskFilterPanel;
+        private Button _meBtn;
         private Button _taskMapsBtn;
         private Grid _taskSearchContainer;
         private TextBox _taskSearchBox;
@@ -593,8 +594,16 @@ namespace TarkovOverlay
 
             bool complete = match.Extracts.Count == match.Listed;
             // A list that was partly covered or still fading in does not replace a better one
-            if (HasRaidExtracts() && match.Extracts.Count <= _raidExtracts.Extracts.Count) return complete;
+            if (HasRaidExtracts() && match.Extracts.Count <= _raidExtracts.Extracts.Count)
+            {
+                // But the red of a hostile extract may only be readable now
+                int known = _raidExtracts.Hostile.Count;
+                foreach (MapExtractPoint ex in match.Hostile) if (_raidExtracts.Extracts.Contains(ex)) _raidExtracts.Hostile.Add(ex);
+                if (_raidExtracts.Hostile.Count > known) RefreshMapAndLists();
+                return complete;
+            }
 
+            if (HasRaidExtracts()) match.Hostile.UnionWith(_raidExtracts.Hostile);
             _raidExtracts = match;
             _raidExtractsMap = _activeMap;
             _extractFilter = "raid";
@@ -1463,16 +1472,15 @@ namespace TarkovOverlay
             zoomOut.ToolTip = "Zoom out (mouse wheel)";
             zoomOut.Click += delegate { ZoomAt(ViewCenter(), 1.0 / 1.5); };
 
-            Button centerMe = CreateInlineTextButton("Me", 10, FontWeights.Bold);
-            centerMe.ToolTip = "Zoom to my last position";
-            centerMe.Click += delegate
+            _meBtn = CreateInlineTextButton("Me", 10, FontWeights.Bold);
+            _meBtn.Click += delegate
             {
                 if (!HasLivePositionOnActiveMap()) return;
                 ZoomToPlayer();
                 RedrawMapCanvas();
             };
 
-            foreach (Button b in new Button[] { zoomIn, _zoomResetBtn, zoomOut, centerMe })
+            foreach (Button b in new Button[] { zoomIn, _zoomResetBtn, zoomOut, _meBtn })
             {
                 b.Foreground = TextSecondaryBrush;
                 b.Padding = new Thickness(4, 3, 4, 3);
@@ -1506,12 +1514,12 @@ namespace TarkovOverlay
                 CanvasTopSafePad + Math.Max(40.0, _mapCanvas.ActualHeight - CanvasTopSafePad - CanvasBottomSafePad) * 0.5);
         }
 
-        // Keeps your own zoom level if you are already zoomed in
+        // Always the same view, so you know what you get after a screenshot
         private void ZoomToPlayer()
         {
             if (_activeMap == null) return;
             _viewMapName = _activeMap.NormalizedName; // Otherwise the next redraw resets the view for a new map
-            if (_zoom < 1.5) _zoom = 3.8;
+            _zoom = 3.8;
             CenterOnPlayer();
         }
 
@@ -1584,7 +1592,7 @@ namespace TarkovOverlay
             }));
         }
 
-        // Works out where the map image goes for the current zoom and center, without letting it leave the window
+        // Works out where the map image goes for the current zoom and center. Zoomed in, its edge can come up to the middle, so you can be centered anywhere
         private void UpdateMapPlacement(double aspect)
         {
             double cw = _mapCanvas.ActualWidth;
@@ -1604,7 +1612,9 @@ namespace TarkovOverlay
         private static double PlaceAxis(double wanted, double size, double start, double avail)
         {
             if (size <= avail) return start + (avail - size) * 0.5;
-            return Math.Min(start, Math.Max(start + avail - size, wanted));
+            // A few extracts lie just outside the picture, so its edge can go a bit past the middle
+            double beyond = Math.Min(avail * 0.65, size - avail);
+            return Math.Min(start + beyond, Math.Max(start + avail - size - beyond, wanted));
         }
 
         private UIElement BuildBottomDock()
@@ -2569,6 +2579,8 @@ namespace TarkovOverlay
             if (cw < 80 || ch < 80) return;
 
             bool hasPos = HasLivePositionOnActiveMap();
+            _meBtn.Foreground = hasPos ? TextSecondaryBrush : TextOffBrush;
+            _meBtn.ToolTip = hasPos ? "Zoom to my last position" : "Your position is not known yet: press your screenshot key in a raid";
             MapVisualMeta meta = MapImageService.GetMeta(_activeMap.NormalizedName);
             BitmapImage mapBmp = MapImageService.TryGetCachedInMemory(_activeMap.NormalizedName);
 
@@ -2923,6 +2935,8 @@ namespace TarkovOverlay
             DrawLoot(toCanvas, cw, ch);
             DrawUnSpawns(toCanvas, cw, ch);
             List<MapExtractPoint> visibleExtracts = GetFilteredExtracts();
+            List<MapExtractPoint> ownExtracts = new List<MapExtractPoint>(visibleExtracts); // The lines never lead to the added Scav ones
+            if (HasRaidExtracts()) ownExtracts.RemoveAll(delegate(MapExtractPoint e) { return !_raidExtracts.Extracts.Contains(e); }); // Nor to one that is not yours this raid
             AddScavExtracts(visibleExtracts);
             HashSet<string> labeledNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             // Names keep clear of each other where they can
@@ -2950,6 +2964,7 @@ namespace TarkovOverlay
                     Stroke = isSel ? Brushes.White : Brushes.Black,
                     StrokeThickness = isSel ? 1.8 : 1.2,
                     Cursor = Cursors.Hand,
+                    Opacity = HasRaidExtracts() && !_raidExtracts.Extracts.Contains(ex) && !isSel ? 0.55 : 1,
                     ToolTip = ex.Name + " (" + ex.Faction.ToUpperInvariant() + ")" + (IsHostile(ex) ? "\nHostile to you" : "") + (ex.Note.Length > 0 ? "\n" + ex.Note : "")
                 };
                 dot.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
@@ -2975,7 +2990,11 @@ namespace TarkovOverlay
                     };
                     label.Inlines.Add(new System.Windows.Documents.Run(ex.Name));
                     string needs = ExtractRules.TagFor(ex.Note);
-                    if (ex.Faction == "scav") label.Inlines.Add(new System.Windows.Documents.Run("  SCAV") { Foreground = TextSecondaryBrush, FontWeight = FontWeights.Bold });
+                    bool notYours = HasRaidExtracts() && !_raidExtracts.Extracts.Contains(ex);
+                    if (IsHostile(ex)) label.Inlines.Add(new System.Windows.Documents.Run("  HOSTILE") { FontWeight = FontWeights.Bold });
+                    else if (!HasRaidExtracts() && IsUn(ex)) label.Inlines.Add(new System.Windows.Documents.Run("  HOSTILE?") { Foreground = AppleOrangeBrush, FontWeight = FontWeights.Bold });
+                    if (notYours) label.Inlines.Add(new System.Windows.Documents.Run("  NOT YOURS") { Foreground = TextSecondaryBrush, FontWeight = FontWeights.Bold });
+                    else if (ex.Faction == "scav") label.Inlines.Add(new System.Windows.Documents.Run("  SCAV") { Foreground = TextSecondaryBrush, FontWeight = FontWeights.Bold });
                     if (needs.Length > 0) label.Inlines.Add(new System.Windows.Documents.Run("  " + needs) { Foreground = AppleYellowBrush, FontWeight = FontWeights.Bold });
                     Border lblBox = new Border
                     {
@@ -2985,6 +3004,7 @@ namespace TarkovOverlay
                         CornerRadius = new CornerRadius(5),
                         Padding = new Thickness(4.5, 1, 4.5, 1),
                         IsHitTestVisible = false,
+                        Opacity = notYours && !isSel ? 0.55 : 1,
                         Child = label
                     };
                     lblBox.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -3036,14 +3056,18 @@ namespace TarkovOverlay
                     StrokeDashArray = new DoubleCollection { 4, 3 }, IsHitTestVisible = false
                 });
             }
-            else if (hasPos && visibleExtracts.Count > 0)
+            else if (hasPos && ownExtracts.Count > 0)
             {
                 // Nothing picked: green dotted line to the closest extract that needs nothing, orange to one that needs something and is closer
                 Point pYou = toCanvas(_lastLocation.X, _lastLocation.Z);
-                MapExtractPoint closest = ClosestExtract(visibleExtracts);
-                MapExtractPoint sooner = visibleExtracts.Find(delegate(MapExtractPoint e) { return !IsHostile(e); });
-                if (sooner != null && !IsFreeExtract(sooner)) DrawDottedLine(pYou, toCanvas(sooner.X, sooner.Z), AppleOrangeBrush);
-                if (sooner != closest || IsFreeExtract(closest)) DrawDottedLine(pYou, toCanvas(closest.X, closest.Z), IsFreeExtract(closest) ? AppleGreenBrush : AppleRedBrush);
+                MapExtractPoint closest = ClosestExtract(ownExtracts);
+                MapExtractPoint sooner = ownExtracts.Find(delegate(MapExtractPoint e) { return !IsHostile(e); });
+                // Orange only when it is really closer, not when both are in the same place
+                bool toSooner = sooner != null && !IsFreeExtract(sooner) && (!IsFreeExtract(closest) || ExtractDistance(sooner) < ExtractDistance(closest) - 1), toClosest = sooner != closest || IsFreeExtract(closest);
+                if (toSooner) DrawDottedLine(pYou, toCanvas(sooner.X, sooner.Z), AppleOrangeBrush);
+                if (toClosest) DrawDottedLine(pYou, toCanvas(closest.X, closest.Z), IsFreeExtract(closest) ? AppleGreenBrush : AppleRedBrush);
+                Rect taken = toSooner ? DrawLineName(sooner, pYou, toCanvas(sooner.X, sooner.Z), AppleOrangeBrush, Rect.Empty, cw, ch, topPad, bottomPad) : Rect.Empty;
+                if (toClosest) DrawLineName(closest, pYou, toCanvas(closest.X, closest.Z), IsFreeExtract(closest) ? AppleGreenBrush : AppleRedBrush, taken, cw, ch, topPad, bottomPad);
             }
 
             // 8. Glowing YOU Pin + Exact Projected Vision Cone
@@ -3370,13 +3394,69 @@ namespace TarkovOverlay
         private bool IsFreeExtract(MapExtractPoint ex)
         {
             // UN checkpoints can be hostile to you, which only the list of this raid tells
-            return !IsHostile(ex) && ex.Note.Length == 0 && (HasRaidExtracts() || !ex.Name.StartsWith("UN ", StringComparison.Ordinal));
+            return !IsHostile(ex) && ex.Note.Length == 0 && (HasRaidExtracts() ? _raidExtracts.Extracts.Contains(ex) : !IsUn(ex));
+        }
+
+        private double ExtractDistance(MapExtractPoint ex)
+        {
+            return Dist2D(_lastLocation.X, _lastLocation.Z, ex.X, ex.Z);
+        }
+
+        private static bool IsUn(MapExtractPoint ex)
+        {
+            return ex.Name.StartsWith("UN ", StringComparison.Ordinal);
         }
 
         // The list is sorted by distance. One that needs something is used only when there is no other, and a hostile one only when nothing else is left
         private MapExtractPoint ClosestExtract(List<MapExtractPoint> extracts)
         {
             return extracts.Find(IsFreeExtract) ?? extracts.Find(delegate(MapExtractPoint e) { return !IsHostile(e); }) ?? (extracts.Count > 0 ? extracts[0] : null);
+        }
+
+        // Says on the visible part of the line where it leads, so you need not zoom out to see its end
+        private Rect DrawLineName(MapExtractPoint ex, Point from, Point to, Brush color, Rect taken, double cw, double ch, double topPad, double bottomPad)
+        {
+            double first = 0, last = 1;
+            Rect view = new Rect(8, topPad + 4, Math.Max(1, cw - 16), Math.Max(1, ch - topPad - bottomPad - 8));
+            foreach (double[] side in new double[][] { new double[] { from.X, to.X - from.X, view.Left, view.Right }, new double[] { from.Y, to.Y - from.Y, view.Top, view.Bottom } })
+            {
+                if (Math.Abs(side[1]) < 0.001)
+                {
+                    if (side[0] < side[2] || side[0] > side[3]) return Rect.Empty;
+                    continue;
+                }
+                double a = (side[2] - side[0]) / side[1], b = (side[3] - side[0]) / side[1];
+                first = Math.Max(first, Math.Min(a, b));
+                last = Math.Min(last, Math.Max(a, b));
+            }
+            double length = Math.Sqrt((to.X - from.X) * (to.X - from.X) + (to.Y - from.Y) * (to.Y - from.Y));
+            if ((last - first) * length < 90) return Rect.Empty; // Too short: the name at its end is right there
+
+            Border label = new Border
+            {
+                Background = BrushFromHex("#EC000000"),
+                BorderBrush = color,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(6, 1.5, 6, 1.5),
+                IsHitTestVisible = false,
+                Tag = "line name",
+                Child = new TextBlock { Text = string.Format("{0} · {1:0}m", ex.Name, ExtractDistance(ex)), FontSize = 10, FontWeight = FontWeights.Bold, Foreground = color }
+            };
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double wide = label.DesiredSize.Width, high = label.DesiredSize.Height;
+            Rect place = Rect.Empty;
+            foreach (double part in new double[] { 0.5, 0.7, 0.35, 0.85 })
+            {
+                double t = first + (last - first) * part;
+                Point p = new Point(from.X + (to.X - from.X) * t, from.Y + (to.Y - from.Y) * t);
+                place = new Rect(Math.Max(view.Left, Math.Min(view.Right - wide, p.X - wide / 2)), Math.Max(view.Top, Math.Min(view.Bottom - high, p.Y - high / 2)), wide, high);
+                if (taken.IsEmpty || !place.IntersectsWith(taken)) break;
+            }
+            Canvas.SetLeft(label, place.X);
+            Canvas.SetTop(label, place.Y);
+            _mapCanvas.Children.Add(label);
+            return place;
         }
 
         private void DrawDottedLine(Point from, Point to, Brush color)

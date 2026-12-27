@@ -71,13 +71,13 @@ Tick the box when you have the items, or use `−` and `+` for part of them. Thi
 
 ## This raid's extracts
 
-Scav extracts are on the map too, marked `SCAV`. The closest extract and routes leave them out; `Scav on map` under `Extracts` hides them.
+Scav extracts are on the map too, marked `SCAV`. Once this raid's extract list was read, extracts that are not on it are faded and marked `NOT YOURS`. The closest extract and routes leave them out; `Scav on map` under `Extracts` hides them.
 
-When the countdown before a raid starts, the overlay looks at the right side of the game screen about once a second, for up to 50 seconds, until it has read Tarkov's extract list. It works with the price checker off. The map then shows only those extracts (`This raid`; `PMC`, `Scav` and `All` bring the others back). If the list was missed, press `O` in game to show it and take a Tarkov screenshot while it is visible. Matching uses English names. Extracts that Tarkov lists in red (such as "Hostile to UN Force") are marked `HOSTILE TO YOU`. This is what the list said when it was read; if it changes during the raid, press `O` and take a screenshot again.
+When the countdown before a raid starts, the overlay looks at the right side of the game screen about once a second, for up to 50 seconds, until it has read Tarkov's extract list. It works with the price checker off. The map then shows only those extracts (`This raid`; `PMC`, `Scav` and `All` bring the others back). If the list was missed, press `O` in game to show it and take a Tarkov screenshot while it is visible. Matching uses English names. Extracts that Tarkov lists in red (such as "Hostile to UN Force") are red and marked `HOSTILE`. Before the list was read, UN extracts are marked `HOSTILE?`, because only the list tells. This is what the list said when it was read; if it changes during the raid, press `O` and take a screenshot again.
 
 On the map, `MONEY`, `KEY` or `KEYCARD` beside an extract's name tells you to bring that. Under each extract is what it needs: a key, a flare, money, a switch, no backpack. These notes come from the Escape from Tarkov wiki and can be out of date after a patch. Pick an extract to see its switches (blue `⚡`). Orange diamonds are transits to other maps.
 
-After a raid screenshot, a dotted green line leads from you to the closest extract that needs nothing: no key, money, partner, flare, switch or waiting. When one that does need something is closer, a dotted orange line leads there. Hostile extracts are left out; a UN checkpoint counts as free only after this raid's extract list was read. A route also ends at an extract that needs nothing. Pick another extract or a task for a route to that one.
+After a raid screenshot, a dotted green line leads from you to the closest extract that needs nothing: no key, money, partner, flare, switch or waiting. When one that does need something is closer, a dotted orange line leads there too. Each line says which extract it leads to and how far that is. Hostile extracts are left out; a UN checkpoint counts as free only after this raid's extract list was read. A route also ends at an extract that needs nothing. Pick another extract or a task for a route to that one.
 
 A map locks when a raid starts and unlocks when it ends. If it is still locked in the main menu, open the map list and click `I'm in the main menu: unlock`. Picking a map in the menu is only a preview.
 
@@ -116,7 +116,7 @@ With `Del:ON`, new raid screenshots (the ones with coordinates in their name) ar
 | **`F8`** | Turn the item price checker on / off (also the `Prices` button on the map; remembered) |
 | **Mouse wheel** or **`+` / `−`** | Zoom the map, up to 8x. The number between them returns to the whole map |
 | **Drag the map** | Move around while zoomed in. Drag the title in the top middle to move the window |
-| **`Me`** | Zoom to your last position. This also happens by itself after each raid screenshot |
+| **`Me`** | Zoom to your last position, from any zoom level. This also happens by itself after each raid screenshot. Grey while your position is not known |
 | **Drag an edge or corner** | Resize the map window; the size is remembered. Double-click an edge for automatic size |
 | **`–`** | Minimize to the taskbar. A new screenshot or `F7` brings it back |
 | **`F9`** | Live OCR debug snapshot (`last_capture.png` + `debug.log`) |

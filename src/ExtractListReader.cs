@@ -71,8 +71,8 @@ namespace TarkovOverlay
                             }
                             lines = ReadLines(shot, screen.Height);
                         }
-                        // The list fades in, so one more look makes sure no row was still missing
-                        if (Volatile.Read(ref _watchId) == id && _apply(lines) && ++complete == 2) return;
+                        // The list fades in, so two more looks make sure that no row and no red label was still missing
+                        if (Volatile.Read(ref _watchId) == id && _apply(lines) && ++complete == 3) return;
                     }
                 }
                 catch { }
@@ -113,9 +113,18 @@ namespace TarkovOverlay
             {
                 int middle = s.Bounds.Top + s.Bounds.Height / 2;
                 // The label and the name can be returned separately; they are on the same height
-                lines.Add(new ExtractLine { Text = s.Text, Red = s.Bounds.Height > 0 && redLabels.Exists(delegate(Rectangle r) { return middle > r.Top && middle < r.Bottom; }) });
+                bool red = redLabels.Exists(delegate(Rectangle r) { return middle > r.Top && middle < r.Bottom; });
+                // "Hostile to UN Force" stands right under the name
+                bool said = segments.Exists(delegate(OcrTextSegment o) { return SaysHostile(o.Text) && middle < o.Bounds.Top && middle > o.Bounds.Top - o.Bounds.Height * 2; });
+                lines.Add(new ExtractLine { Text = s.Text, Red = s.Bounds.Height > 0 && (red || said) });
             }
             return lines;
+        }
+
+        private static bool SaysHostile(string text)
+        {
+            string word = Fold(text.Trim().Split(' ')[0]);
+            return word.Length >= 6 && Distance(word, Fold("Hostile")) <= 1;
         }
 
         // Looks at the first letters only, because the name after the label is always grey
@@ -156,12 +165,20 @@ namespace TarkovOverlay
                 string label = Fold(row);
                 if (label.Length >= 7) labels.Add(label.Substring(0, 7));
             }
+            // Two rows can have the same name, such as "Railway Exfil" on Interchange
+            Dictionary<string, HashSet<string>> rowsOfName = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
             foreach (ExtractLine line in lines)
             {
                 if (line.Text.TrimStart().StartsWith("TRANS", StringComparison.OrdinalIgnoreCase)) continue;
                 string name = BestName(line.Text, map.Extracts);
                 if (name == null) continue;
                 names.Add(name);
+                string label = Fold(line.Text);
+                if (label.StartsWith("EXF", StringComparison.Ordinal) && label.Length > 7)
+                {
+                    if (!rowsOfName.ContainsKey(name)) rowsOfName[name] = new HashSet<string>();
+                    rowsOfName[name].Add(label.Substring(0, 7));
+                }
                 if (line.Red) hostile.Add(name);
             }
             if (names.Count < 2) return null;
@@ -183,7 +200,9 @@ namespace TarkovOverlay
             }
             string side = scav > pmc ? "scav" : "pmc";
 
-            ExtractListMatch result = new ExtractListMatch { Listed = Math.Max(labels.Count, names.Count) };
+            int repeated = 0;
+            foreach (HashSet<string> same in rowsOfName.Values) repeated += same.Count - 1;
+            ExtractListMatch result = new ExtractListMatch { Listed = Math.Max(labels.Count - repeated, names.Count) };
             foreach (List<MapExtractPoint> same in byName.Values)
             {
                 MapExtractPoint ex = same.Find(delegate(MapExtractPoint e) { return e.Faction == side; }) ?? same[0];

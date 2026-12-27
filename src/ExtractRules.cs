@@ -85,6 +85,7 @@ namespace TarkovOverlay
         {
             string note;
             if (Notes.TryGetValue(map + "|" + name + "|" + faction, out note) || Notes.TryGetValue(map + "|" + name, out note)) return note;
+            if (name.StartsWith("UN ", StringComparison.Ordinal) && name.EndsWith("V-Ex", StringComparison.Ordinal)) return "Costs 150 euros for each player in the PvP season, by tarkov.dev; it leaves once";
             if (name.IndexOf("V-Ex", StringComparison.OrdinalIgnoreCase) >= 0) return "Costs roubles for each player: 5,000 by the wiki, 20,000 by tarkov.dev, and your Scav karma changes it; 4 players at most, and it leaves once";
             if (name.IndexOf("(Flare)", StringComparison.OrdinalIgnoreCase) >= 0) return "Fire a green flare into the sky in the flare area";
             if (name.IndexOf("(Co-op)", StringComparison.OrdinalIgnoreCase) >= 0) return "A PMC and a Scav must leave together";

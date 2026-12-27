@@ -193,8 +193,10 @@ namespace TarkovOverlay
                 249.0, -124.0, -99.0, 364.0,
                 "https://assets.tarkov.dev/maps/groundzero/main_summer/{z}/{x}/{y}.png", 4);
 
+            // tarkov.dev gives these numbers for tiles of 175 pixels, while the tiles are drawn here at 256
+            const double lab = 256.0 / 175.0;
             RegisterTile("the-lab", 270,
-                new double[] { 0.575, 281.2, 0.575, 193.7 },
+                new double[] { 0.575 * lab, 281.2 * lab, 0.575 * lab, 193.7 * lab },
                 -80.0, -477.0, -287.0, -193.0,
                 "https://assets.tarkov.dev/maps/labs_v4/1st/{z}/{x}/{y}.png", 4);
 
@@ -338,7 +340,8 @@ namespace TarkovOverlay
             string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             string dir = Path.Combine(appData, "TarkovFleaOverlay", "maps");
             Directory.CreateDirectory(dir);
-            return Path.Combine(dir, CacheVersion + "_" + normalizedName + ".png");
+            // The first picture of The Lab was cut out in the wrong place
+            return Path.Combine(dir, CacheVersion + "_" + (normalizedName == "the-lab" ? "the-lab-2" : normalizedName) + ".png");
         }
 
         private static BitmapImage LoadOrBuildMapBitmap(MapVisualMeta meta)
