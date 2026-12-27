@@ -208,6 +208,7 @@ namespace TarkovOverlay
         private Border _tabTasksUnderline;
         private StackPanel _extractFilterPanel;
         private StackPanel _taskFilterPanel;
+        private Button _taskMapsBtn;
         private Grid _taskSearchContainer;
         private TextBox _taskSearchBox;
         private TextBlock _taskSearchPlaceholder;
@@ -1743,6 +1744,15 @@ namespace TarkovOverlay
 
             // Task inline text filters: All · Quest Items · ★ Pinned
             _taskFilterPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+            _taskMapsBtn = CreateInlineTextButton("All maps", 10.5, FontWeights.SemiBold);
+            _taskMapsBtn.Click += delegate
+            {
+                _state.TasksAllMaps = !_state.TasksAllMaps;
+                StateStore.Save(_state);
+                RefreshMapAndLists();
+            };
+            _taskFilterPanel.Children.Add(_taskMapsBtn);
+            _taskFilterPanel.Children.Add(CreateVerticalHairline(8));
             string[][] tFilters = new string[][]
             {
                 new string[] { "todo", "To do" },
@@ -2093,35 +2103,37 @@ namespace TarkovOverlay
                 rowDock.Children.Add(nameStack);
                 item.Child = rowDock;
 
-                item.MouseLeftButtonUp += delegate
-                {
-                    bool changed = (_activeMap == null || !string.Equals(_activeMap.NormalizedName, captured.NormalizedName, StringComparison.OrdinalIgnoreCase));
-                    _activeMap = captured;
-                    _mapLocked = _inRaid; // In a raid it stays on that map; in the menu you are only looking
-                    _pickedMap = !_inRaid;
-                    _selectedKey = null;
-                    _selectedExtract = null;
-                    _selectedTask = null;
-                    if (changed && !string.Equals(_liveRaidMapNormalizedName, captured.NormalizedName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        // User manually switched to a different map -> allow fresh pins on this map
-                        _liveRaidMapNormalizedName = _inRaid ? captured.NormalizedName : null;
-                        _lastLocation = null;
-                        _lastPinUtc = null;
-                        _raidTrail.Clear();
-                        _detectReason = _inRaid ? "MANUAL LOCK" : "";
-                    }
-                    _state.SelectedMapName = captured.Name;
-                    StateStore.Save(_state);
-                    CloseMapPopover();
-                    EnsureActiveMapImageLoaded();
-                    AdaptWindowSizeForActiveMap(false);
-                    RebuildMapPopover();
-                    RefreshMapAndLists();
-                };
+                item.MouseLeftButtonUp += delegate { ShowMap(captured, null); };
 
                 _mapPopoverGrid.Children.Add(item);
             }
+        }
+
+        private void ShowMap(TarkovMapData map, MapTaskSpot task)
+        {
+            bool changed = (_activeMap == null || !string.Equals(_activeMap.NormalizedName, map.NormalizedName, StringComparison.OrdinalIgnoreCase));
+            _activeMap = map;
+            _mapLocked = _inRaid; // In a raid it stays on that map; in the menu you are only looking
+            _pickedMap = !_inRaid;
+            _selectedKey = null;
+            _selectedExtract = null;
+            _selectedTask = task;
+            if (changed && !string.Equals(_liveRaidMapNormalizedName, map.NormalizedName, StringComparison.OrdinalIgnoreCase))
+            {
+                // User manually switched to a different map -> allow fresh pins on this map
+                _liveRaidMapNormalizedName = _inRaid ? map.NormalizedName : null;
+                _lastLocation = null;
+                _lastPinUtc = null;
+                _raidTrail.Clear();
+                _detectReason = _inRaid ? "MANUAL LOCK" : "";
+            }
+            _state.SelectedMapName = map.Name;
+            StateStore.Save(_state);
+            CloseMapPopover();
+            EnsureActiveMapImageLoaded();
+            AdaptWindowSizeForActiveMap(false);
+            RebuildMapPopover();
+            RefreshMapAndLists();
         }
 
         private void UpdateControlsAppearance()
@@ -2245,6 +2257,12 @@ namespace TarkovOverlay
                 bool active = kv.Key == (_extractFilter == "raid" && !HasRaidExtracts() ? "pmc" : _extractFilter);
                 kv.Value.Foreground = active ? AppleYellowBrush : TextMutedBrush;
                 kv.Value.FontWeight = active ? FontWeights.Bold : FontWeights.SemiBold;
+            }
+            if (_taskMapsBtn != null)
+            {
+                _taskMapsBtn.Content = _state.TasksAllMaps ? "All maps" : "This map";
+                _taskMapsBtn.Foreground = _state.TasksAllMaps ? AppleGreenBrush : AppleYellowBrush;
+                _taskMapsBtn.ToolTip = _state.TasksAllMaps ? "The list has the quests of every map, those of the open map first.\nClick to list only the open map." : "The list has only the quests of the open map.\nClick to list every map.";
             }
             foreach (KeyValuePair<string, Button> kv in _taskFilterButtons)
             {
@@ -3279,13 +3297,19 @@ namespace TarkovOverlay
             HashSet<string> keys = new HashSet<string>();
             foreach (MapTaskSpot ts in FilterTasks(_activeMap.Tasks)) keys.Add(ts.UniqueKey);
             foreach (MapTaskSpot ts in AnyMapTasksToList()) keys.Add(ts.UniqueKey);
+            foreach (TarkovMapData m in OtherMapsToList()) foreach (MapTaskSpot ts in FilterTasks(m.Tasks)) keys.Add(ts.UniqueKey);
             return keys.Count;
         }
 
-        // Quests for any map only while you have them, or when you search for one
+        private List<TarkovMapData> OtherMapsToList()
+        {
+            return !_state.TasksAllMaps ? new List<TarkovMapData>() : _maps.FindAll(delegate(TarkovMapData m) { return m != _activeMap; });
+        }
+
+        // Next to one map's quests, those for any map are listed only while you have them, or when you search for one
         private List<MapTaskSpot> AnyMapTasksToList()
         {
-            return FilterTasks(_activeMap.AnyMapTasks).FindAll(delegate(MapTaskSpot t) { return _taskSearchQuery.Length > 0 || Quests.StatusOf(t.QuestId) == "active"; });
+            return FilterTasks(_activeMap.AnyMapTasks).FindAll(delegate(MapTaskSpot t) { return _state.TasksAllMaps || _taskSearchQuery.Length > 0 || Quests.StatusOf(t.QuestId) == "active"; });
         }
 
         private UIElement CreateQuestHeader()
@@ -4073,15 +4097,42 @@ namespace TarkovOverlay
             });
 
             List<MapTaskSpot> anywhere = OnePerTask(AnyMapTasksToList(), places);
-            anywhere.Sort(delegate(MapTaskSpot a, MapTaskSpot b) { return string.Compare(a.TaskName, b.TaskName, StringComparison.OrdinalIgnoreCase); });
+            Comparison<MapTaskSpot> byName = delegate(MapTaskSpot a, MapTaskSpot b)
+            {
+                bool pa = _pinnedTasks.Contains(a.UniqueKey), pb = _pinnedTasks.Contains(b.UniqueKey);
+                if (pa != pb) return pb.CompareTo(pa);
+                bool aa = Quests.StatusOf(a.QuestId) == "active", ab = Quests.StatusOf(b.QuestId) == "active";
+                return aa != ab ? ab.CompareTo(aa) : string.Compare(a.TaskName, b.TaskName, StringComparison.OrdinalIgnoreCase);
+            };
+            anywhere.Sort(byName);
             int here = items.Count;
             items.AddRange(anywhere);
+            int thisMap = items.Count; // After this come the other maps
+            Dictionary<int, string> headings = new Dictionary<int, string>();
+            if (anywhere.Count > 0) headings[here] = "ON ANY MAP";
+            Dictionary<MapTaskSpot, TarkovMapData> mapOf = new Dictionary<MapTaskSpot, TarkovMapData>();
+            HashSet<string> listed = new HashSet<string>(items.ConvertAll(delegate(MapTaskSpot t) { return t.UniqueKey; }));
+            foreach (TarkovMapData m in OtherMapsToList())
+            {
+                // Something that can be done on several maps is listed once
+                List<MapTaskSpot> there = OnePerTask(FilterTasks(m.Tasks).FindAll(delegate(MapTaskSpot t) { return !listed.Contains(t.UniqueKey); }), places);
+                if (there.Count == 0) continue;
+                there.Sort(byName);
+                headings[items.Count] = "ON " + m.Name.ToUpperInvariant();
+                foreach (MapTaskSpot t in there)
+                {
+                    listed.Add(t.UniqueKey);
+                    mapOf[t] = m;
+                    items.Add(t);
+                }
+            }
+            if (headings.Count > 0 && here > 0) headings[0] = "ON " + _activeMap.Name.ToUpperInvariant();
 
             if (items.Count == 0)
             {
                 _bottomListPanel.Children.Add(new TextBlock
                 {
-                    Text = "No matching tasks or quest items on " + _activeMap.Name + ".",
+                    Text = "No matching tasks or quest items" + (_state.TasksAllMaps ? "" : " on " + _activeMap.Name) + "." + (_taskSearchQuery.Length > 0 && _taskFilter != "all" ? " \"All\" also searches the ones you finished." : ""),
                     FontSize = 11.5,
                     Foreground = TextSecondaryBrush,
                     Margin = new Thickness(8, 12, 8, 8)
@@ -4091,8 +4142,11 @@ namespace TarkovOverlay
 
             Action<int> addRow = delegate(int i)
             {
-                if (i == here) AddItemHeading("ON ANY MAP");
+                string heading;
+                if (headings.TryGetValue(i, out heading)) AddItemHeading(heading);
                 MapTaskSpot ts = items[i];
+                TarkovMapData other; // Null for the open map
+                mapOf.TryGetValue(ts, out other);
                 MapTaskSpot captured = ts;
                 bool isSel = (_selectedTask == ts);
                 bool isPinned = _pinnedTasks.Contains(ts.UniqueKey);
@@ -4110,16 +4164,22 @@ namespace TarkovOverlay
                     BorderThickness = new Thickness(0, 0, 0, isLast ? 0 : 1),
                     Padding = new Thickness(0, 6.5, 8, 6.5),
                     Cursor = Cursors.Hand,
-                    ToolTip = ts.NoPlace ? ts.ObjectiveText : null
+                    ToolTip = ts.NoPlace ? ts.ObjectiveText : other != null && !_inRaid ? "Click to see it on " + other.Name : null
                 };
                 SolidColorBrush capturedRestBg = restBg;
                 row.MouseEnter += delegate { if (!isSel) row.Background = BgRowHoverBrush; };
                 row.MouseLeave += delegate { row.Background = capturedRestBg; };
                 row.MouseLeftButtonUp += delegate
                 {
-                    if (captured.NoPlace)
+                    if (captured.NoPlace || (other != null && _inRaid))
                     {
                         ToggleTaskDetails(captured.UniqueKey);
+                        return;
+                    }
+                    if (other != null)
+                    {
+                        SetSheetExpanded(false);
+                        ShowMap(other, captured);
                         return;
                     }
                     _selectedKey = null;
@@ -4149,7 +4209,7 @@ namespace TarkovOverlay
                 dock.Children.Add(moreBtn);
 
                 // Right side: distance & turn direction from YOU
-                if (hasPos && !ts.NoPlace)
+                if (hasPos && !ts.NoPlace && other == null)
                 {
                     double dist = Dist2D(_lastLocation.X, _lastLocation.Z, ts.X, ts.Z);
                     double brg = BearingBetween(_activeMap, _lastLocation.X, _lastLocation.Z, ts.X, ts.Z);
@@ -4185,6 +4245,7 @@ namespace TarkovOverlay
                 };
                 Button statusBtn = CreateQuestStatusButton(ts.QuestId);
                 Button routeBtn = CreateRouteButton(ts, route);
+                if (other != null) routeBtn.Visibility = Visibility.Hidden; // A route is for one map
                 DockPanel.SetDock(routeBtn, Dock.Left);
                 dock.Children.Add(routeBtn);
                 DockPanel.SetDock(statusBtn, Dock.Left);
@@ -4213,7 +4274,7 @@ namespace TarkovOverlay
                 }
                 else
                 {
-                    string kindLabel = ts.NoPlace ? (i >= here ? "ANY MAP" : "ANYWHERE ON THIS MAP") : ts.Kind == "extract" ? "EXTRACT" : ts.Kind == "plant_mark" ? "PLANT/MARK" : (isQuestItem ? "QUEST ITEM" : "LOCATE");
+                    string kindLabel = ts.NoPlace ? (i < here ? "ANYWHERE ON THIS MAP" : i < thisMap ? "ANY MAP" : "ANYWHERE ON " + other.Name.ToUpperInvariant()) : ts.Kind == "extract" ? "EXTRACT" : ts.Kind == "plant_mark" ? "PLANT/MARK" : (isQuestItem ? "QUEST ITEM" : "LOCATE");
                     topLine.Children.Add(new TextBlock
                     {
                         Text = "  " + kindLabel,
@@ -4224,7 +4285,7 @@ namespace TarkovOverlay
                 }
 
                 string extra = places[ts.UniqueKey] > 1 ? "  " + places[ts.UniqueKey] + " POSSIBLE PLACES" : "";
-                if (info != null && !string.IsNullOrEmpty(info.Side) && !_activeMap.Tasks.Exists(delegate(MapTaskSpot o) { return o.UniqueKey == captured.UniqueKey && o.QuestId != captured.QuestId; })) extra += "  " + info.Side + " ONLY";
+                if (info != null && !string.IsNullOrEmpty(info.Side) && !(other ?? _activeMap).Tasks.Exists(delegate(MapTaskSpot o) { return o.UniqueKey == captured.UniqueKey && o.QuestId != captured.QuestId; })) extra += "  " + info.Side + " ONLY";
                 if (extra.Length > 0) topLine.Children.Add(new TextBlock { Text = extra, FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = TextSecondaryBrush, VerticalAlignment = VerticalAlignment.Center, ToolTip = places[ts.UniqueKey] > 1 ? "You can do this at any of them. Distance and route use the best one." : null });
                 if (Quests.StatusOf(ts.QuestId) == "active")
                 {

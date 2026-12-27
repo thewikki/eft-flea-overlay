@@ -25,6 +25,7 @@ namespace TarkovOverlay
         public bool Needed { get; set; } // Yellow checkmark: a quest you have now wants it
         public bool ByHand { get; set; } // Corrected by the player
         public bool Cut { get; set; }    // The bottom was outside the picture, with the number and the checkmark
+        public bool Stack { get; set; }  // Can have a number
 
         public StashItem()
         {
@@ -77,6 +78,7 @@ namespace TarkovOverlay
         private double _k;
         private int _stacksMissed;
         private int _faint = 62; // The frame of an item is at least this bright
+        private int _thumb; // Length of the scroll bar's handle in the last picture that showed all of it
         private Rectangle _tip; // The name under the mouse; it hides what is below it
         private int _shift; // Extra width of a screen wider than 16:9
 
@@ -199,6 +201,7 @@ namespace TarkovOverlay
                     if (Log != null) Log("no corner " + string.Join("/", p.Readings) + " " + p.Box);
                     continue;
                 }
+                if (pointed.Count > 0 && IsPointed(f, pointed)) f.Known = pointed;
                 if (found.Exists(delegate(Found o) { return Math.Abs(o.Box.Right - f.Box.Right) < Px(12) && Math.Abs(o.Box.Top - f.Box.Top) < Px(12); })) continue;
                 found.Add(f);
             }
@@ -286,6 +289,23 @@ namespace TarkovOverlay
             Phrase name = new Phrase { Text = named[0].ShortName, Box = Rectangle.Inflate(_tip, -Px(12), -Px(12)) };
             name.Readings.Add(named[0].ShortName);
             return new Found { Name = name, Box = box, W = w, H = h, Known = named };
+        }
+
+        // The mouse is on this item, so its full name is known. Other items can have the same short name.
+        private bool IsPointed(Found f, List<FleaItemResult> named)
+        {
+            int cell = Px(Cell);
+            if (!IsLit(new Rectangle(f.Box.Right - cell, f.Box.Top, cell, cell))) return false;
+            return named.Exists(delegate(FleaItemResult i)
+            {
+                if (i.IsGun || !f.Name.Readings.Exists(delegate(string t) { return Fold(t) == Fold(i.ShortName); })) return false;
+                foreach (int w in new int[] { i.Width, i.Height })
+                {
+                    Rectangle r = new Rectangle(f.Box.Right - w * cell, f.Box.Top, w * cell, i.Width * i.Height / w * cell);
+                    if (Rectangle.Inflate(r, Px(30), Px(30)).IntersectsWith(_tip)) return true;
+                }
+                return false;
+            });
         }
 
         // The corners show the background
@@ -415,7 +435,7 @@ namespace TarkovOverlay
                 int b = textAfter ? a : vertical ? _px.Max(at + side, i) : _px.Max(i, at + side);
                 if (c > Math.Min(a, b) + 14 && c + 25 > Math.Max(a, b)) hits++;
                 // The square under the mouse is lit, about as bright as the line below it
-                else if (textAfter && !vertical && a >= c - 5 && a <= c + 25 && c > _px.Max(i, at + 2) + 30) hits++;
+                else if (textAfter && !vertical && a >= c - 15 && a <= c + 25 && c > _px.Max(i, at + 2) + 30) hits++;
             }
             return n > 0 && n * 3 >= all && hits >= n * 0.6;
         }
@@ -513,11 +533,13 @@ namespace TarkovOverlay
         // ==================== PANELS ====================
 
         // Where the panel is scrolled to: 0 = top. Length is the height of everything in it, in pixels.
-        private void ReadScrollBar(int x, Rectangle panel, out double offset, out double length)
+        private bool ReadScrollBar(int x, Rectangle panel, out double offset, out double length)
         {
             int from = -1, to = -1;
+            Rectangle tip = _tip.IsEmpty ? _tip : Rectangle.Inflate(_tip, Px(7), Px(7)); // It has a shadow
             for (int y = panel.Top; y < panel.Bottom; y++)
             {
+                if (tip.Contains(x, y)) continue;
                 if (_px.Min(x, y) < 120)
                 {
                     if (from >= 0 && to - from > Px(20)) break;
@@ -529,12 +551,21 @@ namespace TarkovOverlay
             }
             offset = 0;
             length = panel.Height;
-            if (from < 0 || to - from < Px(20)) return;
+            // One end can be below the name under the mouse; the length is the same in every picture of one stash
+            bool startHidden = from > panel.Top && tip.Contains(x, from - 1), endHidden = to >= 0 && tip.Contains(x, to + 1);
+            if (startHidden || endHidden)
+            {
+                if (_thumb == 0 || (startHidden && endHidden)) return false;
+                if (startHidden) from = to - _thumb + 1; else to = from + _thumb - 1;
+            }
+            else if (from >= 0) _thumb = to - from + 1;
+            if (from < 0 || to - from < Px(20)) return true;
             double thumb = to - from + 1, track = panel.Height;
-            if (thumb > track - 3) return;
+            if (thumb > track - 3) return true;
             double extra = Px(22); // The thumb is drawn a little longer than the part of the stash it stands for
             length = track * (track - extra) / Math.Max(1, thumb - extra);
             offset = Math.Max(0, Math.Min(1, (from - panel.Top) / (track - thumb)));
+            return true;
         }
 
         private void ReadStash(StashShot shot, List<Found> all, List<Phrase> phrases, Bitmap full, Rectangle stash, List<FleaItemResult> pointed)
@@ -557,9 +588,15 @@ namespace TarkovOverlay
                 if (v > best) { best = v; phase = i; }
             }
 
-            if (phase > cell - Px(9)) phase -= (int)Math.Round(cell); // The first row starts just above the panel
+            // The first row starts just above the panel. When its names are cut off too, only its checkmarks can be used.
+            int above = phase - (int)Math.Round(cell);
+            if (above >= -Px(2) || (above > -Px(9) && found.Exists(delegate(Found f) { return Math.Abs(f.Box.Top - stash.Top - above) <= Px(3); }))) phase = above;
 
-            ReadScrollBar(Px(2536) + _shift, Scale(ScrollTrack, _shift), out offset, out length);
+            if (!ReadScrollBar(Px(2536) + _shift, Scale(ScrollTrack, _shift), out offset, out length))
+            {
+                shot.Problem = "The name under the mouse hides the end of the scroll bar, so nothing was read. Move the mouse away and take another screenshot.";
+                return;
+            }
             int rows = (int)Math.Round(length * stash.Height / Px(ScrollTrack.Height) / cell);
             offset *= Math.Max(0, rows * cell - stash.Height);
             int firstRow = (int)Math.Round((offset + phase) / cell); // The first row whose top line is in view
@@ -615,7 +652,7 @@ namespace TarkovOverlay
                 int row = s / Columns - 1, col = s % Columns, bottom = stash.Top + phase + (int)Math.Round((row + 1) * cell);
                 Rectangle r = Rectangle.FromLTRB(stash.Left + (int)Math.Round(col * cell), bottom - (int)cell, stash.Left + (int)Math.Round((col + 1) * cell), bottom);
                 if (bottom - stash.Top < Px(48) || !HLine(r.Bottom, r.Left + Px(8), r.Right - Px(8), Px(3)) || !VLine(r.Right, r.Bottom - Px(40), r.Bottom - Px(4), Px(3))) continue;
-                StashItem check = new StashItem { Text = "above" };
+                StashItem check = new StashItem { Text = "above", Count = ReadDigits(r) };
                 ReadCheck(check, new Found { Box = r });
                 shot.Checks[(firstRow + row) * Columns + col] = check;
             }
@@ -783,6 +820,23 @@ namespace TarkovOverlay
                 if (like.Count > 0) options = like; else gun = true;
                 if (gun) options.RemoveAll(delegate(FleaItemResult i) { return !i.IsGun; });
             }
+            if (options.Count > 0 && exact && !gun && !f.Cut)
+            {
+                // A line in the picture of a large item can make it look like a small one with the same name
+                foreach (FleaItemResult i in named)
+                {
+                    if (i.IsGun || i.Slots <= f.W * f.H) continue;
+                    Found large = new Found { Name = f.Name, Box = f.Box };
+                    if (!HasSize(large, i.Width, i.Height) && !HasSize(large, i.Height, i.Width)) continue;
+                    double like = Likeness(large, i);
+                    if (like < 0.75 || options.Exists(delegate(FleaItemResult o) { return Likeness(f, o) >= like; })) continue;
+                    options = new List<FleaItemResult> { i };
+                    f.Box = large.Box;
+                    it.W = f.W = large.W;
+                    it.H = f.H = large.H;
+                    break;
+                }
+            }
             if (options.Count == 0 && exact && !gun)
             {
                 // Something in the picture looked like the item's edge: try the size the item should have
@@ -834,7 +888,8 @@ namespace TarkovOverlay
             {
                 it.Cut = true;
                 it.Fir = "unsure";
-                if (first.StackMax > 1) _stacksMissed++;
+                it.Stack = first.StackMax > 1;
+                if (it.Stack) _stacksMissed++;
                 it.H = first.Width == f.W && first.Height >= f.H ? first.Height : first.Height == f.W && !first.IsGun ? first.Width : f.H;
                 return it;
             }
@@ -1046,6 +1101,21 @@ namespace TarkovOverlay
             if (dogtag && top < 0.9) return ids;
             if (!exact && !options[0].IsGun && top < (scored.Count == 1 ? 0.6 : 0.75)) return ids;
             bool sure = top >= 0.75 && (scored.Count == 1 || top - scored[1].Key >= (top >= 0.97 ? 0.05 : 0.08));
+            if (!sure && !dogtag && !f.Cut && top >= 0.75)
+            {
+                // Colours of one item: only the points where their pictures differ tell which it is
+                List<KeyValuePair<double, FleaItemResult>> near = scored.FindAll(delegate(KeyValuePair<double, FleaItemResult> s) { return s.Key >= top - 0.15; });
+                int first = near.FindIndex(delegate(KeyValuePair<double, FleaItemResult> a)
+                {
+                    return near.TrueForAll(delegate(KeyValuePair<double, FleaItemResult> b) { return a.Value == b.Value || IsCloser(f, a.Value, b.Value); });
+                });
+                if (first >= 0)
+                {
+                    if (Log != null) Log("colours tell " + near[first].Value.Name);
+                    ids.Add(near[first].Value.Id);
+                    return ids;
+                }
+            }
             foreach (KeyValuePair<double, FleaItemResult> s in scored)
             {
                 if (ids.Count > 0 && (sure || (top >= 0.75 && s.Key < top - 0.15) || (dogtag && s.Key < top - 0.03) || ids.Count == 5)) break;
@@ -1095,6 +1165,45 @@ namespace TarkovOverlay
             }
             double best = 0;
             for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) best = Math.Max(best, Correlation(ours, theirs, w, seen == h ? h - 4 : seen - 1, dx, dy));
+            return best;
+        }
+
+        // Whether the item is clearly the first one of two with nearly the same picture
+        private bool IsCloser(Found f, FleaItemResult one, FleaItemResult other)
+        {
+            float[] a = Picture(one), b = Picture(other);
+            if (a == null || b == null || a.Length != b.Length || one.Width != f.W || one.Height != f.H || other.Width != f.W) return false;
+            int w = f.W * Fine, h = f.H * Fine, n = 0;
+            float[] ours = _px.Shrink(f.Box, w, h);
+            double toOne = 0, toOther = 0;
+            for (int y = 5; y < h - 5; y++)
+            {
+                for (int x = 2; x < w - 2; x++)
+                {
+                    if (Nearest(a, b, w, x, y) < 24 && Nearest(b, a, w, x, y) < 24) continue;
+                    if (_tip.Contains(f.Box.Left + x * f.Box.Width / w, f.Box.Top + y * f.Box.Height / h)) continue;
+                    n++;
+                    toOne += Nearest(ours, a, w, x, y);
+                    toOther += Nearest(ours, b, w, x, y);
+                }
+            }
+            if (Log != null) Log("differ " + n + " " + (toOne / Math.Max(1, n)).ToString("0.0") + " " + one.Name + " / " + (toOther / Math.Max(1, n)).ToString("0.0") + " " + other.Name);
+            return n >= 20 && toOne < n * 15 && toOne < toOther * 0.65;
+        }
+
+        // How much a point differs from the best point around that place in the other picture; edges are never exactly in the same place
+        private static float Nearest(float[] from, float[] to, int w, int x, int y)
+        {
+            float best = float.MaxValue;
+            int i = (y * w + x) * 3;
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    int o = i + (dy * w + dx) * 3;
+                    best = Math.Min(best, Math.Abs(from[i] - to[o]) + Math.Abs(from[i + 1] - to[o + 1]) + Math.Abs(from[i + 2] - to[o + 2]));
+                }
+            }
             return best;
         }
 
@@ -1225,7 +1334,8 @@ namespace TarkovOverlay
             }
             if (Log != null) Log("check " + it.Text + " " + f.Box + " at " + (f.Box.Right - bestX - s / 2) + "," + (f.Box.Bottom - bestY - s / 2) + " " + best.ToString("0.00") + " shield " + shield.ToString("0.00"));
             bool inPlace = Math.Abs(f.Box.Right - bestX - s / 2 - Px(12)) <= Math.Max(1, Px(1)); // A look-alike in the item's picture rarely is
-            it.Fir = best < shield ? "no" : best >= (inPlace ? 0.5 : 0.54) ? "yes" : inPlace && best >= 0.49 ? "unsure" : "no"; // The shield means insured
+            // On a light picture the mark stands out less, but then nothing else looks like it either
+            it.Fir = best < shield ? "no" : best >= (inPlace ? (best - shield >= 0.15 ? 0.47 : 0.5) : 0.54) ? "yes" : inPlace && best >= 0.49 ? "unsure" : "no"; // The shield means insured
             if (it.Fir != "yes") return;
             double r = 0, g = 0, b = 0;
             for (int y = 0; y < s; y++)
@@ -1238,7 +1348,7 @@ namespace TarkovOverlay
                     b += _px.Blue(bestX + x, bestY + y);
                 }
             }
-            it.Needed = r > b * 1.5 && g > b * 1.25;
+            it.Needed = r > b * 1.2 && g > b * 1.18 && r > g * 0.93; // Yellow; on a green picture the white mark looks green
         }
 
         private double CheckAt(float[] mark, int x0, int y0)

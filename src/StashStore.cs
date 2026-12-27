@@ -166,6 +166,7 @@ namespace TarkovOverlay
                 if (check == null) continue;
                 i.Fir = check.Fir;
                 i.Needed = check.Needed;
+                if (i.Stack && check.Count > 0) i.Count = check.Count;
             }
             p.Rows = p.Rows > 0 && Math.Abs(p.Rows - shot.Rows) <= 1 ? Math.Max(p.Rows, last + 1) : shot.Rows;
             for (int r = first; r <= last; r++) if (!p.RowsSeen.Contains(r)) p.RowsSeen.Add(r);
