@@ -41,6 +41,10 @@ The overlay reads started, finished and failed quests from Tarkov's own log file
 
 Quests without an exact spot, such as "eliminate Scavs on Customs", are in the list of their map as `ANYWHERE ON THIS MAP`; quests that use an extract point to that extract. Active quests that work on every map are at the bottom under `ON ANY MAP`.
 
+### One route for several quests
+
+Click `+` beside every quest you want to do in this raid. The map shows the shortest order from where you are (after a raid screenshot) past all of them to an extract, with numbered stops. The extract is the best one for the route; click another one on the map or under `Extracts` to end there instead. A quest that wants you to use a certain extract is always the last stop. `Done` goes on to the next stop, and finished quests leave the route by themselves. Distances are straight lines: walls, fences and minefields are not taken into account.
+
 ## Items
 
 Open the drawer and choose `Items` to search any item: its lowest Flea price, the best trader, and every quest that needs it. Finished quests stay in the list crossed out; `Finished quests: shown` hides them. You can search a quest's name too. With an empty search box the list shows all quests that need items, active ones first.

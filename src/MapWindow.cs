@@ -1634,8 +1634,8 @@ namespace TarkovOverlay
 
             // Row 1: the picked extract, key or task, with a button to clear it
             _compactDockGrid = new Grid { Margin = new Thickness(0, 0, 0, 7), Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = "Open the list", Visibility = Visibility.Collapsed };
-            foreach (GridLength width in new GridLength[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto }) _compactDockGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
-            _compactDockGrid.MouseLeftButtonUp += delegate { OpenBottomTab(_selectedKey != null ? "keys" : _selectedTask != null ? "tasks" : "extracts"); };
+            foreach (GridLength width in new GridLength[] { GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto, GridLength.Auto }) _compactDockGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
+            _compactDockGrid.MouseLeftButtonUp += delegate { OpenBottomTab(_selectedKey != null ? "keys" : _selectedTask != null || RoutePicks().Count > 0 ? "tasks" : "extracts"); };
 
             _compactExtractDot = new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 8, 0) };
             _compactExtractTitle = new TextBlock { FontSize = 12.5, MaxWidth = 260, FontWeight = FontWeights.SemiBold, Foreground = TextPrimaryBrush, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
@@ -1648,12 +1648,14 @@ namespace TarkovOverlay
             clearPick.Click += delegate(object sender, RoutedEventArgs e)
             {
                 e.Handled = true;
+                // Something picked on top of a route: back to the route
+                bool onTop = _selectedKey != null || _selectedTask != null;
                 _selectedKey = null;
-                _selectedExtract = null;
                 _selectedTask = null;
+                if (!onTop || RoutePicks().Count == 0) { _selectedExtract = null; _routePicks.Clear(); }
                 RefreshMapAndLists();
             };
-            UIElement[] pick = new UIElement[] { _compactExtractDot, _compactExtractTitle, _compactExtractSub, _compactExtractDist, clearPick };
+            UIElement[] pick = new UIElement[] { _compactExtractDot, _compactExtractTitle, _compactExtractSub, _compactExtractDist, CreateRouteDoneButton(), clearPick };
             for (int i = 0; i < pick.Length; i++)
             {
                 Grid.SetColumn(pick[i], i);
@@ -2207,7 +2209,7 @@ namespace TarkovOverlay
 
             bool onLiveMap = IsViewingLiveRaidMap();
             bool hasPos = HasLivePositionOnActiveMap();
-            bool hasRoute = (_selectedExtract != null || _selectedTask != null || _selectedKey != null);
+            bool hasRoute = (RoutePicks().Count > 0 || _selectedExtract != null || _selectedTask != null || _selectedKey != null);
 
             if (_mapDropdownLabel != null)
             {
@@ -2379,9 +2381,12 @@ namespace TarkovOverlay
         private void UpdateCompactDockSummary()
         {
             if (_compactDockGrid == null) return;
-            bool picked = _activeMap != null && (_selectedKey != null || _selectedExtract != null || _selectedTask != null);
+            MapRoute route = _selectedKey == null && _selectedTask == null ? PlanRoute() : null;
+            bool picked = _activeMap != null && (route != null || _selectedKey != null || _selectedExtract != null || _selectedTask != null);
             _compactDockGrid.Visibility = picked && !_isSheetExpanded ? Visibility.Visible : Visibility.Collapsed;
+            _routeDoneBtn.Visibility = route != null && route.Stops.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             if (!picked) return;
+            if (route != null) { ShowRouteInBar(route); return; }
 
             bool hasPos = HasLivePositionOnActiveMap();
             if (_selectedKey != null)
@@ -2895,7 +2900,9 @@ namespace TarkovOverlay
             DrawKeyLocks(toCanvas, cw, ch, topPad, bottomPad);
 
             // 7. Dashed Route Line to Selected Extract, Task Building or Key
-            if (hasPos && (_selectedExtract != null || _selectedTask != null || _selectedKey != null))
+            MapRoute route = _selectedTask == null && _selectedKey == null ? PlanRoute() : null;
+            if (route != null) DrawRoute(route, toCanvas, cw, ch, topPad, bottomPad);
+            else if (hasPos && (_selectedExtract != null || _selectedTask != null || _selectedKey != null))
             {
                 Point pYou = toCanvas(_lastLocation.X, _lastLocation.Z);
                 MapLock keyLock = _selectedKey != null ? ClosestLock(_selectedKey) : null;
@@ -3190,7 +3197,7 @@ namespace TarkovOverlay
             head.Children.Add(reset);
             head.Children.Add(new TextBlock
             {
-                Text = string.Format("{0} character: {1} active, {2} finished, read from Tarkov's logs. Click ○ to change a quest.", Quests.ProfileLabel, Quests.Count("active"), Quests.Count("done")),
+                Text = string.Format("{0} character: {1} active, {2} finished, read from Tarkov's logs. Click + to put quests on one route, ○ to change a quest.", Quests.ProfileLabel, Quests.Count("active"), Quests.Count("done")),
                 FontSize = 10,
                 Foreground = TextMutedBrush,
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -3882,6 +3889,8 @@ namespace TarkovOverlay
             double myBearing = hasPos ? _activeMap.WorldYawToCompassBearing(_lastLocation.WorldYawDeg) : 0;
             List<MapTaskSpot> items = FilterTasks(_activeMap.Tasks);
             _bottomListPanel.Children.Add(CreateQuestHeader());
+            MapRoute route = PlanRoute();
+            AddRouteList(route);
 
             // Sort: Pinned first, then Distance from YOU (or Quest Items / Alphabetical)
             items.Sort(delegate(MapTaskSpot a, MapTaskSpot b)
@@ -4010,6 +4019,9 @@ namespace TarkovOverlay
                     RefreshMapAndLists();
                 };
                 Button statusBtn = CreateQuestStatusButton(ts.QuestId);
+                Button routeBtn = CreateRouteButton(ts, route);
+                DockPanel.SetDock(routeBtn, Dock.Left);
+                dock.Children.Add(routeBtn);
                 DockPanel.SetDock(statusBtn, Dock.Left);
                 dock.Children.Add(statusBtn);
                 DockPanel.SetDock(starBtn, Dock.Left);
