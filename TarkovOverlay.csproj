@@ -11,7 +11,7 @@
     <Nullable>disable</Nullable>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Not InvariantGlobalization: WPF looks up the keyboard's language when a text box gets the focus -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <!-- DPI awareness is set in app.manifest because WPF reads it before Main runs -->

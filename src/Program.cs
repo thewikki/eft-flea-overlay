@@ -6,6 +6,17 @@ namespace TarkovOverlay
 {
     public static class Program
     {
+        private static void LogError(Exception ex)
+        {
+            try
+            {
+                string path = System.IO.Path.Combine(StateStore.GetFolder(), "errors.txt");
+                if (System.IO.File.Exists(path) && new System.IO.FileInfo(path).Length > 200000) System.IO.File.Delete(path);
+                System.IO.File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + ex + "\r\n\r\n");
+            }
+            catch { }
+        }
+
         [STAThread]
         public static void Main(string[] args)
         {
@@ -33,6 +44,12 @@ namespace TarkovOverlay
                     Application app = new Application();
                     app.ShutdownMode = ShutdownMode.OnMainWindowClose;
                     OverlayWindow window = new OverlayWindow(showMap);
+                    app.DispatcherUnhandledException += delegate(object s, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
+                    {
+                        if (!window.IsLoaded) return; // Could not start: shown below
+                        LogError(e.Exception);
+                        e.Handled = true; // One failed click should not close the map in the middle of a raid
+                    };
                     app.Run(window);
                 }
                 catch (Exception ex)
