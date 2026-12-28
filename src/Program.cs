@@ -32,7 +32,7 @@ namespace TarkovOverlay
                 if (!createdNew)
                 {
                     MessageBox.Show(
-                        "EFT Flea Cursor Overlay is already running.\n\nLook for the gold ₽ icon in your system tray (or press F8 to pause/resume).",
+                        "EFT Flea Cursor Overlay is already running.\n\nLook for the gold ₽ icon in your system tray.",
                         "EFT Flea Cursor Overlay",
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);

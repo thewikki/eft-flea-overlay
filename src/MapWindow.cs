@@ -1253,7 +1253,7 @@ namespace TarkovOverlay
             sp.Children.Add(CreateVerticalHairline(7));
 
             _pricesBtn = CreateInlineTextButton("", 10, FontWeights.SemiBold);
-            _pricesBtn.ToolTip = "Turn item price popups on or off [F8]";
+            _pricesBtn.ToolTip = "Turn item price popups on or off";
             _pricesBtn.Click += delegate
             {
                 Action handler = PriceToggleRequested;
@@ -1384,7 +1384,7 @@ namespace TarkovOverlay
             Button hideBtn = CreateInlineTextButton("×", 12, FontWeights.Bold);
             hideBtn.Foreground = TextSecondaryBrush;
             hideBtn.Padding = new Thickness(3, 0, 2, 1);
-            hideBtn.ToolTip = "Hide Map [F7]";
+            hideBtn.ToolTip = "Hide the map. The tray icon or a new screenshot brings it back";
             hideBtn.Click += delegate { Hide(); };
             sp.Children.Add(hideBtn);
 

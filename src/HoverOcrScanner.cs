@@ -163,7 +163,7 @@ namespace TarkovOverlay
         }
 
         // Captures a wide region around the cursor (covering Tarkov's open Weapon Inspect window + mod grid)
-        // for F10 custom modded gun Mechanic price totaling.
+        // for custom modded gun Mechanic price totaling.
         public ScanCaptureResult CaptureAndReadInspectWindow(int cursorX, int cursorY, string saveDebugPngPath)
         {
             ScanCaptureResult res = new ScanCaptureResult();

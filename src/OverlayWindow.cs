@@ -18,11 +18,6 @@ namespace TarkovOverlay
 {
     public class OverlayWindow : Window
     {
-        private const int HOTKEY_TOGGLE_MAP = 9000;
-        private const int HOTKEY_TOGGLE_PAUSE = 9001;
-        private const int HOTKEY_DEBUG_SNAPSHOT = 9002;
-        private const int HOTKEY_SCAN_MODDED_GUN = 9003;
-
         // Style #2: Apple Dynamic Island Capsule Palette
         private static readonly SolidColorBrush BgIslandBrush = BrushFromHex("#F60F1217");
         private static readonly SolidColorBrush DividerBrush = BrushFromHex("#1AFFFFFF");
@@ -48,7 +43,6 @@ namespace TarkovOverlay
         private readonly QuestLogReader _questReader;
         private readonly MapWindow _mapWindow;
 
-        private HwndSource _hwndSource;
         private IntPtr _hwnd;
         private Forms.NotifyIcon _trayIcon;
         private Forms.ToolStripMenuItem _pvpMenuItem;
@@ -153,12 +147,6 @@ namespace TarkovOverlay
         private void OnSourceInitialized(object sender, EventArgs e)
         {
             _hwnd = new WindowInteropHelper(this).Handle;
-            _hwndSource = HwndSource.FromHwnd(_hwnd);
-            if (_hwndSource != null)
-            {
-                _hwndSource.AddHook(WndProc);
-            }
-
             int exStyle = NativeMethods.GetWindowLong(_hwnd, NativeMethods.GWL_EXSTYLE);
             int overlayStyle = exStyle
                 | NativeMethods.WS_EX_TRANSPARENT
@@ -172,11 +160,6 @@ namespace TarkovOverlay
                 NativeMethods.SetWindowDisplayAffinity(_hwnd, NativeMethods.WDA_EXCLUDEFROMCAPTURE);
             }
             catch { }
-
-            NativeMethods.RegisterHotKey(_hwnd, HOTKEY_TOGGLE_MAP, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F7);
-            NativeMethods.RegisterHotKey(_hwnd, HOTKEY_TOGGLE_PAUSE, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F8);
-            NativeMethods.RegisterHotKey(_hwnd, HOTKEY_DEBUG_SNAPSHOT, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F9);
-            NativeMethods.RegisterHotKey(_hwnd, HOTKEY_SCAN_MODDED_GUN, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F10);
         }
 
         private void OnWindowLoaded(object sender, RoutedEventArgs e)
@@ -228,35 +211,6 @@ namespace TarkovOverlay
             }));
         }
 
-        private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-        {
-            if (msg == NativeMethods.WM_HOTKEY)
-            {
-                int id = wParam.ToInt32();
-                if (id == HOTKEY_TOGGLE_MAP)
-                {
-                    _mapWindow.ToggleVisible();
-                    handled = true;
-                }
-                else if (id == HOTKEY_TOGGLE_PAUSE)
-                {
-                    TogglePause();
-                    handled = true;
-                }
-                else if (id == HOTKEY_DEBUG_SNAPSHOT)
-                {
-                    RunDebugSnapshot();
-                    handled = true;
-                }
-                else if (id == HOTKEY_SCAN_MODDED_GUN)
-                {
-                    RunModdedGunInspectScan();
-                    handled = true;
-                }
-            }
-            return IntPtr.Zero;
-        }
-
         private void OnWindowClosing(object sender, System.ComponentModel.CancelEventArgs e)
         {
             if (_scanCts != null) _scanCts.Cancel();
@@ -266,13 +220,6 @@ namespace TarkovOverlay
             if (_logWatcher != null) _logWatcher.Dispose();
             StateStore.Save(_state);
 
-            if (_hwnd != IntPtr.Zero)
-            {
-                NativeMethods.UnregisterHotKey(_hwnd, HOTKEY_TOGGLE_MAP);
-                NativeMethods.UnregisterHotKey(_hwnd, HOTKEY_TOGGLE_PAUSE);
-                NativeMethods.UnregisterHotKey(_hwnd, HOTKEY_DEBUG_SNAPSHOT);
-                NativeMethods.UnregisterHotKey(_hwnd, HOTKEY_SCAN_MODDED_GUN);
-            }
             if (_trayIcon != null)
             {
                 _trayIcon.Visible = false;
@@ -570,7 +517,7 @@ namespace TarkovOverlay
             }
             if (item.IsGun && !item.IsPreset)
             {
-                hints.Add("100% stock build · Inspect gun + F10 for custom mods");
+                hints.Add("100% stock build · For custom mods: inspect the gun, then scan it from the tray menu");
             }
             if (hints.Count > 0)
             {
@@ -1003,7 +950,7 @@ namespace TarkovOverlay
                 {
                     ShowTrayBalloon(
                         "EFT Dynamic Island Overlay Ready (" + label + ")",
-                        "Price checker is " + (_isPaused ? "off (F8 turns it on)" : "on (F8 turns it off)") + " · Press your Tarkov screenshot key in a raid to see where you are.");
+                        "Price checker is " + (_isPaused ? "off" : "on") + " (Prices button on the map)" + " · Press your Tarkov screenshot key in a raid to see where you are.");
                 }
             }
             catch (Exception ex)
@@ -1045,7 +992,7 @@ namespace TarkovOverlay
 
             Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
 
-            menu.Items.Add("Show / Hide Spawn Location on Monitor 2 (F7)", null, delegate { Dispatcher.Invoke(new Action(_mapWindow.ToggleVisible)); });
+            menu.Items.Add("Show / Hide Spawn Location on Monitor 2", null, delegate { Dispatcher.Invoke(new Action(_mapWindow.ToggleVisible)); });
             menu.Items.Add(new Forms.ToolStripSeparator());
 
             _pvpMenuItem = new Forms.ToolStripMenuItem("Mode: PvP (Regular)");
@@ -1112,9 +1059,9 @@ namespace TarkovOverlay
             remember.CheckedChanged += delegate { Dispatcher.Invoke(new Action(delegate { _mapWindow.SetRememberButtons(remember.Checked); })); };
             menu.Items.Add(remember);
 
-            menu.Items.Add("Scan Modded Gun Inspect Window (F10)", null, delegate { Dispatcher.Invoke(new Action(RunModdedGunInspectScan)); });
+            menu.Items.Add("Scan Modded Gun Inspect Window (in 3 s, point at the gun)", null, delegate { InThreeSeconds(RunModdedGunInspectScan); });
             menu.Items.Add("Preview Dynamic Island Tooltip (3s)", null, delegate { Dispatcher.Invoke(new Action(TriggerPreviewAtCursor)); });
-            menu.Items.Add("Debug Snapshot at Cursor (F9)", null, delegate { Dispatcher.Invoke(new Action(RunDebugSnapshot)); });
+            menu.Items.Add("Debug Snapshot at Cursor (in 3 s)", null, delegate { InThreeSeconds(RunDebugSnapshot); });
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("Exit Overlay", null, delegate { Dispatcher.Invoke(new Action(Close)); });
 
@@ -1162,7 +1109,7 @@ namespace TarkovOverlay
 
         private string PriceMenuText()
         {
-            return _isPaused ? "Turn Price Checker On (F8)" : "Turn Price Checker Off (F8)";
+            return _isPaused ? "Turn Price Checker On" : "Turn Price Checker Off";
         }
 
         private void TogglePause()
@@ -1210,6 +1157,12 @@ namespace TarkovOverlay
             DisplayItemTooltip(demo, pt.X, pt.Y);
         }
 
+        // The tray menu is not where the gun is: time to move the mouse there
+        private void InThreeSeconds(Action action)
+        {
+            Task.Delay(3000).ContinueWith(delegate { Dispatcher.BeginInvoke(action); });
+        }
+
         private void RunModdedGunInspectScan()
         {
             Task.Run(delegate
@@ -1236,7 +1189,7 @@ namespace TarkovOverlay
                         else
                         {
                             ApplyTierChrome(false, true);
-                            _itemNameText.Text = "F10 Gun Scan";
+                            _itemNameText.Text = "Gun Scan";
                             _primaryPriceText.Text = "No Gun Seen";
                             _primaryPriceText.Foreground = AppleCyanBrush;
                             _primarySubLeftText.Text = "Double-click gun to open Inspect window";
@@ -1244,7 +1197,7 @@ namespace TarkovOverlay
                             _primarySubRightText.Visibility = Visibility.Collapsed;
                             _dividerLine.Visibility = Visibility.Collapsed;
                             _secondaryRow.Visibility = Visibility.Collapsed;
-                            _extraHintText.Text = "Make sure attached mod tiles are visible, then press F10";
+                            _extraHintText.Text = "Make sure attached mod tiles are visible, then scan again from the tray menu";
                             _extraHintText.Visibility = Visibility.Visible;
                             ShowAnimatedNearCursor(pt.X, pt.Y);
                         }
@@ -1307,7 +1260,7 @@ namespace TarkovOverlay
                                 ? string.Join(" | ", scan.RawPassLines.ToArray())
                                 : (scan.ContrastPassLines.Count > 0 ? string.Join(" | ", scan.ContrastPassLines.ToArray()) : "(no text detected)");
                             ApplyTierChrome(false, true);
-                            _itemNameText.Text = "Debug [F9]";
+                            _itemNameText.Text = "Debug";
                             _primaryPriceText.Text = "No Match";
                             _primaryPriceText.Foreground = AppleCyanBrush;
                             _primarySubLeftText.Text = seen.Length > 38 ? seen.Substring(0, 38) + "..." : seen;

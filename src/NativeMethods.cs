@@ -12,13 +12,6 @@ namespace TarkovOverlay
         public const int WS_EX_LAYERED = 0x00080000;
         public const int WS_EX_NOACTIVATE = 0x08000000;
 
-        public const int WM_HOTKEY = 0x0312;
-        public const uint MOD_NOREPEAT = 0x4000;
-        public const uint VK_F7 = 0x76;
-        public const uint VK_F8 = 0x77;
-        public const uint VK_F9 = 0x78;
-        public const uint VK_F10 = 0x79;
-
         public const uint WDA_EXCLUDEFROMCAPTURE = 0x00000011;
         public const int CURSOR_SHOWING = 0x00000001;
 
@@ -49,14 +42,6 @@ namespace TarkovOverlay
 
         [DllImport("user32.dll", SetLastError = true)]
         public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
-
-        [DllImport("user32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
         [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]

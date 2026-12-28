@@ -43,7 +43,7 @@ namespace TarkovOverlay
         private readonly Dictionary<string, FleaItemResult> _exactByShortName = new Dictionary<string, FleaItemResult>(StringComparer.Ordinal);
         private readonly Dictionary<string, FleaItemResult> _exactByShortCompact = new Dictionary<string, FleaItemResult>(StringComparer.Ordinal);
 
-        // Dedicated mod lookups for F10 Inspect Window scanning
+        // Dedicated mod lookups for Inspect Window scanning
         private readonly Dictionary<string, FleaItemResult> _modByName = new Dictionary<string, FleaItemResult>(StringComparer.Ordinal);
         private readonly Dictionary<string, FleaItemResult> _modByShort = new Dictionary<string, FleaItemResult>(StringComparer.Ordinal);
         private readonly Dictionary<string, FleaItemResult> _modByShortCompact = new Dictionary<string, FleaItemResult>(StringComparer.Ordinal);
@@ -92,7 +92,7 @@ namespace TarkovOverlay
                     uniqueShortOwner[normShort] = item;
                 }
 
-                // Only index base guns (!IsPreset) for gun lookups so F10 base gun price never double-counts preset parts
+                // Only index base guns (!IsPreset) for gun lookups so the scanned base gun price never double-counts preset parts
                 if (item.IsGun && !item.IsPreset)
                 {
                     if (!_gunByName.ContainsKey(norm)) _gunByName[norm] = item;
@@ -284,7 +284,7 @@ namespace TarkovOverlay
             return null;
         }
 
-        // Scans all OCR segments from an open Tarkov Weapon Inspect window (F10) to find the base gun + all visible attached mods
+        // Scans all OCR segments from an open Tarkov Weapon Inspect window to find the base gun + all visible attached mods
         // and calculate the total Mechanic trade-in price!
         public ModdedGunMechanicResult MatchModdedGunForMechanic(List<OcrTextSegment> rawSegments, List<OcrTextSegment> contrastSegments)
         {

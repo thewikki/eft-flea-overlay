@@ -23,7 +23,7 @@ Install the .NET 10 SDK, then run `build.ps1` to produce `TarkovOverlay.exe`. Th
 
 1. Set Escape from Tarkov to **Borderless** (`Settings -> Graphics -> Screen Mode`).
 2. Double-click **EFT Flea Overlay** on your Desktop (or `Launch-Overlay.bat`).
-3. **Price Check (off by default):** Turn it on with `Prices:OFF` on the map or `F8`, then hover any item in your stash or in-raid — the Dynamic Island capsule pops up above your cursor (refreshes live via HTTP ETag on every re-hover) and disappears automatically when you move off.
+3. **Price Check (off by default):** Turn it on with `Prices:OFF` on the map, then hover any item in your stash or in-raid — the Dynamic Island capsule pops up above your cursor (refreshes live via HTTP ETag on every re-hover) and disappears automatically when you move off.
 4. **Where Did I Spawn?:** Press **`PrintScreen`** in-raid — the Spawn & Extract Map pops up automatically on your **2nd monitor** showing where you are, which way you're facing, nearby PMC spawns, and clickable extract routes.
 
 ## How prices and scanning work
@@ -31,7 +31,7 @@ Install the .NET 10 SDK, then run `build.ps1` to produce `TarkovOverlay.exe`. Th
 - Prices, quests and maps follow the character you play (PvP, PvP season or PvE), as Tarkov's logs tell it; the tray menu changes it by hand. The season flea market only takes euros, so its prices are shown in euros and converted to roubles with the rate for buying euros. Until players can sell there, trader prices are used.
 - What tarkov.dev sends is also kept in `%APPDATA%\TarkovFleaOverlay` (about 4 MB per character type, and up to 250 MB for all map pictures). It is only downloaded again when it changed, and if tarkov.dev is down the overlay works with the saved copy and says from when it is. A map picture is saved the first time you open that map.
 - Flea and trader are compared **after the Flea listing fee** (base rate, without hideout or skill discounts). The tooltip shows the after-fee amount and how long ago tarkov.dev last saw the price.
-- The area around the cursor (860x220 px) is read only while Tarkov is the active window. It is held in memory and never saved, except with F9 (`%APPDATA%\TarkovFleaOverlay`).
+- The area around the cursor (860x220 px) is read only while Tarkov is the active window. It is held in memory and never saved, except with Debug Snapshot in the tray menu (`%APPDATA%\TarkovFleaOverlay`).
 
 ## Map layers
 
@@ -119,17 +119,15 @@ With `Del:ON`, new raid screenshots (the ones with coordinates in their name) ar
 
 ## Controls
 
-| Hotkey | Action |
+The overlay has no keys of its own, so none can get in the way of the game. The only key is the screenshot key you set in Tarkov.
+
+| Control | Action |
 |---|---|
 | **`PrintScreen`** | Drop live directional spawn pin & pop up Spawn/Extract Map on **Monitor 2** |
-| **`F7`** | Show / Hide Spawn & Extract Map manually |
-| **`F8`** | Turn the item price checker on / off (also the `Prices` button on the map; remembered) |
 | **Mouse wheel** or **`+` / `−`** | Zoom the map, up to 8x. The number between them returns to the whole map |
 | **Drag the map** | Move around while zoomed in. Drag the title in the top middle to move the window |
 | **`Me`** | Zoom to your last position, from any zoom level. This also happens by itself after each raid screenshot. Grey while your position is not known |
 | **Drag an edge or corner** | Resize the map window; the size is remembered. Double-click an edge for automatic size |
-| **`–`** | Minimize to the taskbar. A new screenshot or `F7` brings it back |
-| **`F9`** | Live OCR debug snapshot (`last_capture.png` + `debug.log`) |
-| **`F10`** | Scan open **Gun Inspect window** and total **Mechanic's price for the gun + all visible attached mods** |
+| **`–`** | Minimize to the taskbar. A new screenshot or the taskbar brings it back |
 
-Right-click the gold **`₽`** icon in your system tray to switch **PvP / PvP Season / PvE**, adjust the **Yellow Highlight Threshold** (`15k / 20k / 25k / 30k ₽/slot`), toggle the Spawn Map, change opacity, or exit.
+Right-click the gold **`₽`** icon in your system tray to switch **PvP / PvP Season / PvE**, adjust the **Yellow Highlight Threshold** (`15k / 20k / 25k / 30k ₽/slot`), toggle the Spawn Map, turn prices on or off, scan the mods of an inspected gun, change opacity, or exit.
