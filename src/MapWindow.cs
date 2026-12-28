@@ -181,7 +181,6 @@ namespace TarkovOverlay
         private UniformGrid _mapPopoverGrid;
 
         // Layer 2: Slim Floating Corner Chips
-        private Button _autoDeleteBtn;
         private Button _layerTasksBtn;
         private Button _layerBossesBtn;
         private Button _layerHazardsBtn;
@@ -227,7 +226,6 @@ namespace TarkovOverlay
         private Dictionary<string, Button> _taskFilterButtons = new Dictionary<string, Button>();
 
         public event Action<bool> AutoDeleteChanged;
-        public event Action PriceToggleRequested;
 
         public MapWindow(OverlayState state)
         {
@@ -943,12 +941,13 @@ namespace TarkovOverlay
                 Background = Brushes.Transparent,
                 Visibility = Visibility.Collapsed
             };
-            _popoverBackdrop.MouseLeftButtonDown += delegate { CloseMapPopover(); };
+            _popoverBackdrop.MouseLeftButtonDown += delegate { CloseSettings(); CloseMapPopover(); };
             _clippedContentHost.Children.Add(_popoverBackdrop);
 
             // Layer 1: Top-Center Floating Dynamic Island Notch + Map Selector Popover
             _clippedContentHost.Children.Add(BuildTopCenterNotch());
             _clippedContentHost.Children.Add(BuildMapSelectorPopover());
+            _clippedContentHost.Children.Add(BuildSettingsPanel());
 
             rootShell.Children.Add(_clippedContentHost);
 
@@ -1236,31 +1235,21 @@ namespace TarkovOverlay
 
             sp.Children.Add(CreateVerticalHairline(7));
 
-            _autoDeleteBtn = CreateInlineTextButton((_state.AutoDeleteScreenshots ? "●" : "○") + " Auto-delete", 10, FontWeights.SemiBold);
-            _autoDeleteBtn.Foreground = _state.AutoDeleteScreenshots ? AppleGreenBrush : TextMutedBrush;
-            _autoDeleteBtn.ToolTip = "Delete new Tarkov screenshots taken in a raid after reading them. Ones taken in the menus, such as your stash, are kept";
-            _autoDeleteBtn.Click += delegate
-            {
-                _state.AutoDeleteScreenshots = !_state.AutoDeleteScreenshots;
-                StateStore.Save(_state);
-                _autoDeleteBtn.Content = (_state.AutoDeleteScreenshots ? "●" : "○") + " Auto-delete";
-                _autoDeleteBtn.Foreground = _state.AutoDeleteScreenshots ? AppleGreenBrush : TextMutedBrush;
-                Action<bool> handler = AutoDeleteChanged;
-                if (handler != null) handler(_state.AutoDeleteScreenshots);
-            };
-            sp.Children.Add(_autoDeleteBtn);
-
-            sp.Children.Add(CreateVerticalHairline(7));
-
             _pricesBtn = CreateInlineTextButton("", 10, FontWeights.SemiBold);
             _pricesBtn.ToolTip = "Turn item price popups on or off";
-            _pricesBtn.Click += delegate
-            {
-                Action handler = PriceToggleRequested;
-                if (handler != null) handler();
-            };
+            _pricesBtn.Click += delegate { Command("prices"); };
             sp.Children.Add(_pricesBtn);
-            RefreshPriceButton();
+            _gunsBtn = CreateInlineTextButton("", 10, FontWeights.SemiBold);
+            _gunsBtn.ToolTip = "Gun prices: inspect a gun and hold the mouse still over it to see Mechanic's price with all its mods";
+            _gunsBtn.Margin = new Thickness(6, 0, 0, 0);
+            _gunsBtn.Click += delegate { Command("guns"); };
+            sp.Children.Add(_gunsBtn);
+            sp.Children.Add(CreateVerticalHairline(7));
+            _settingsBtn = CreateInlineTextButton("Settings", 10, FontWeights.SemiBold);
+            _settingsBtn.Foreground = TextSecondaryBrush;
+            _settingsBtn.ToolTip = "Prices, game mode, screenshots and tools";
+            _settingsBtn.Click += delegate { ToggleSettings(); };
+            sp.Children.Add(_settingsBtn);
 
             chip.MouseLeftButtonDown += DragWindow;
             chip.Child = sp;
@@ -1384,7 +1373,7 @@ namespace TarkovOverlay
             Button hideBtn = CreateInlineTextButton("×", 12, FontWeights.Bold);
             hideBtn.Foreground = TextSecondaryBrush;
             hideBtn.Padding = new Thickness(3, 0, 2, 1);
-            hideBtn.ToolTip = "Hide the map. The tray icon or a new screenshot brings it back";
+            hideBtn.ToolTip = "Hide the map. Double-click the overlay's icon beside the clock, or take a new raid screenshot, to bring it back";
             hideBtn.Click += delegate { Hide(); };
             sp.Children.Add(hideBtn);
 
@@ -1552,13 +1541,6 @@ namespace TarkovOverlay
             chip.Child = sp;
             _zoomChip = chip;
             return chip;
-        }
-
-        public void RefreshPriceButton()
-        {
-            if (_pricesBtn == null) return;
-            _pricesBtn.Content = (_state.HoverPricesEnabled ? "●" : "○") + " Prices";
-            _pricesBtn.Foreground = _state.HoverPricesEnabled ? AppleGreenBrush : TextSecondaryBrush;
         }
 
         // ==================== MAP DRAG & ZOOM ====================
@@ -2073,6 +2055,7 @@ namespace TarkovOverlay
         private void OpenMapPopover()
         {
             if (_maps == null || _maps.Count == 0) return;
+            CloseSettings();
             _isMapPopoverOpen = true;
             RebuildMapPopover();
             _popoverBackdrop.Visibility = Visibility.Visible;
@@ -2214,12 +2197,7 @@ namespace TarkovOverlay
                 _lockChipBtn.Background = _mapLocked ? BgPillLiveBrush : BgPillStandbyBrush;
                 _lockChipBtn.BorderBrush = _mapLocked ? BorderGreenLiveBrush : BorderChipBrush;
             }
-            if (_autoDeleteBtn != null)
-            {
-                _autoDeleteBtn.Content = (_state.AutoDeleteScreenshots ? "●" : "○") + " Auto-delete";
-                _autoDeleteBtn.Foreground = _state.AutoDeleteScreenshots ? AppleGreenBrush : TextMutedBrush;
-            }
-            RefreshPriceButton();
+            RefreshSettings();
             if (_layerTasksBtn != null)
             {
                 SetLayer(_layerTasksBtn, _showTasksLayer, ApplePurpleBrush);

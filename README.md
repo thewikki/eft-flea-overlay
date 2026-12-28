@@ -28,14 +28,14 @@ Install the .NET 10 SDK, then run `build.ps1` to produce `TarkovOverlay.exe`. Th
 
 ## How prices and scanning work
 
-- Prices, quests and maps follow the character you play (PvP, PvP season or PvE), as Tarkov's logs tell it; the tray menu changes it by hand. The season flea market only takes euros, so its prices are shown in euros and converted to roubles with the rate for buying euros. Until players can sell there, trader prices are used.
+- Prices, quests and maps follow the character you play (PvP, PvP season or PvE), as Tarkov's logs tell it; `Settings` on the map changes it by hand. The season flea market only takes euros, so its prices are shown in euros and converted to roubles with the rate for buying euros. Until players can sell there, trader prices are used.
 - What tarkov.dev sends is also kept in `%APPDATA%\TarkovFleaOverlay` (about 4 MB per character type, and up to 250 MB for all map pictures). It is only downloaded again when it changed, and if tarkov.dev is down the overlay works with the saved copy and says from when it is. A map picture is saved the first time you open that map.
 - Flea and trader are compared **after the Flea listing fee** (base rate, without hideout or skill discounts). The tooltip shows the after-fee amount and how long ago tarkov.dev last saw the price.
-- The area around the cursor (860x220 px) is read only while Tarkov is the active window. It is held in memory and never saved, except with Debug Snapshot in the tray menu (`%APPDATA%\TarkovFleaOverlay`).
+- The area around the cursor (860x220 px) is read only while Tarkov is the active window. It is held in memory and never saved, except with `Debug picture in 3 s` under Settings (`%APPDATA%\TarkovFleaOverlay`).
 
 ## Map layers
 
-`★ Tasks`, `Boss`, `UN`, `Keys` and `Loot` are hidden at first; click them to show or hide them. The overlay remembers which ones were on (tray icon: `Remember Map Buttons`). (`Keys` and `Loot` need a window at least about 915 wide, or use the drawer). After a raid screenshot, possible PMC spawns 35-180 m away turn orange and the title shows the nearest one. These are fixed spawn points, not live players.
+`★ Tasks`, `Boss`, `UN`, `Keys` and `Loot` are hidden at first; click them to show or hide them. The overlay remembers which ones were on (Settings: `Remember map buttons`). (`Keys` and `Loot` need a window at least about 915 wide, or use the drawer). After a raid screenshot, possible PMC spawns 35-180 m away turn orange and the title shows the nearest one. These are fixed spawn points, not live players.
 
 Labyrinth, Terminal and Icebreaker are included. tarkov.dev has no extracts or containers for Terminal yet, and no containers for Icebreaker. The first time a map opens, its picture is downloaded, which takes a few seconds.
 
@@ -115,7 +115,7 @@ Keep your mouse outside the stash when you take the picture: the name that Tarko
 
 ## Screenshots
 
-With `Del:ON`, new raid screenshots (the ones with coordinates in their name) are deleted after they are read. Screenshots taken in the menus, files that were there before, and all other files are left alone.
+With `Delete raid screenshots` on (under Settings), new raid screenshots (the ones with coordinates in their name) are deleted after they are read. Screenshots taken in the menus, files that were there before, and all other files are left alone.
 
 ## Controls
 
@@ -130,4 +130,8 @@ The overlay has no keys of its own, so none can get in the way of the game. The 
 | **Drag an edge or corner** | Resize the map window; the size is remembered. Double-click an edge for automatic size |
 | **`–`** | Minimize to the taskbar. A new screenshot or the taskbar brings it back |
 
-Right-click the gold **`₽`** icon in your system tray to switch **PvP / PvP Season / PvE**, adjust the **Yellow Highlight Threshold** (`15k / 20k / 25k / 30k ₽/slot`), toggle the Spawn Map, turn prices on or off, scan the mods of an inspected gun, change opacity, or exit.
+Everything else is under **`Settings`** in the top left of the map: item prices, gun prices, from which price a popup turns yellow, popup opacity, PvP / Season / PvE, deleting raid screenshots, refreshing prices and quitting.
+
+**Gun prices** (`Guns` in the top left, off by default): open a gun's Inspect window in Tarkov and hold the mouse still over it for a moment. The popup adds up Mechanic's price for the gun and every mod it can read. While this is on and the mouse rests, an area of up to 1400x920 px around it is read; it is never saved.
+
+The gold **`₽`** icon beside the clock only shows or hides the map (double-click) and closes the overlay.

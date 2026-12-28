@@ -180,6 +180,7 @@ namespace TarkovOverlay
         public double MapWidth { get; set; }  // 0 = size the map window automatically
         public double MapHeight { get; set; }
         public bool HoverPricesEnabled { get; set; } // Off by default: the map is the main feature
+        public bool GunPricesEnabled { get; set; }   // Mechanic's price for a gun in an open Inspect window
         public List<string> PinnedTasks { get; set; }
         public List<string> RecentSearches { get; set; }
         public bool LootLegendHidden { get; set; }

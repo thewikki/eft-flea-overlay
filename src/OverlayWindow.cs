@@ -45,10 +45,6 @@ namespace TarkovOverlay
 
         private IntPtr _hwnd;
         private Forms.NotifyIcon _trayIcon;
-        private Forms.ToolStripMenuItem _pvpMenuItem;
-        private Forms.ToolStripMenuItem _pveMenuItem;
-        private Forms.ToolStripMenuItem _seasonMenuItem;
-        private Forms.ToolStripMenuItem _pauseMenuItem;
 
         private DispatcherTimer _cursorFollowTimer;
         private DispatcherTimer _autoRefreshTimer;
@@ -56,6 +52,8 @@ namespace TarkovOverlay
 
         private volatile ItemMatcher _matcher;
         private volatile bool _isPaused;
+        private volatile bool _gunPrices;
+        private NativeMethods.POINT? _gunCardAt; // Where the mouse was when a gun was recognised by itself
         private volatile bool _isPreviewActive;
 
         private FleaItemResult _currentItem;
@@ -86,8 +84,9 @@ namespace TarkovOverlay
             _state = StateStore.Load();
             _scanner = new HoverOcrScanner();
             _isPaused = !_state.HoverPricesEnabled;
+            _gunPrices = _state.GunPricesEnabled;
             _mapWindow = new MapWindow(_state);
-            _mapWindow.PriceToggleRequested += TogglePause;
+            _mapWindow.AppCommand += RunCommand;
 
             _screenshotWatcher = new ScreenshotWatcher();
             _screenshotWatcher.AutoDeleteAfterRead = _state.AutoDeleteScreenshots;
@@ -517,7 +516,7 @@ namespace TarkovOverlay
             }
             if (item.IsGun && !item.IsPreset)
             {
-                hints.Add("100% stock build · For custom mods: inspect the gun, then scan it from the tray menu");
+                hints.Add("100% stock build · For custom mods: turn on Guns, then inspect it");
             }
             if (hints.Count > 0)
             {
@@ -721,14 +720,17 @@ namespace TarkovOverlay
             {
                 if (_isPreviewActive)
                 {
-                    if (DateTime.UtcNow >= _previewEndUtc)
+                    NativeMethods.POINT ptPrev;
+                    bool known = NativeMethods.GetCursorPos(out ptPrev);
+                    bool left = _gunCardAt.HasValue && (!IsCursorVisible() || (known && Math.Abs(ptPrev.X - _gunCardAt.Value.X) + Math.Abs(ptPrev.Y - _gunCardAt.Value.Y) > 120));
+                    if (DateTime.UtcNow >= _previewEndUtc || left)
                     {
                         _isPreviewActive = false;
+                        _gunCardAt = null;
                         HideTooltip();
                         return;
                     }
-                    NativeMethods.POINT ptPrev;
-                    if (NativeMethods.GetCursorPos(out ptPrev)) PositionNearCursor(ptPrev.X, ptPrev.Y);
+                    if (known) PositionNearCursor(ptPrev.X, ptPrev.Y);
                     return;
                 }
 
@@ -763,7 +765,7 @@ namespace TarkovOverlay
             _autoRefreshTimer.Interval = TimeSpan.FromMinutes(1);
             _autoRefreshTimer.Tick += delegate
             {
-                if (_isPaused && _matcher != null) return;
+                if (_isPaused && !_gunPrices && _matcher != null) return;
                 TriggerLiveHoverRefresh(_currentItem != null ? _currentItem.Id : null, _matchedCursorX, _matchedCursorY);
             };
             _autoRefreshTimer.Start();
@@ -783,6 +785,7 @@ namespace TarkovOverlay
                 bool lastScanMatched = false;
                 int consecutiveMisses = 0;
                 int stillScans = 0;
+                int gunTries = 0; // Since the mouse last moved
                 long lastHash = 0;
                 ItemMatcher lastMatcher = null;
 
@@ -790,7 +793,7 @@ namespace TarkovOverlay
                 {
                     try
                     {
-                        if (_isPaused || _isPreviewActive || _matcher == null || !_scanner.IsAvailable)
+                        if ((_isPaused && !_gunPrices) || _isPreviewActive || _matcher == null || !_scanner.IsAvailable)
                         {
                             lastHash = 0;
                             Thread.Sleep(200);
@@ -835,6 +838,7 @@ namespace TarkovOverlay
                             lastMoveUtc = DateTime.UtcNow;
                             lastHash = 0;
                             stillScans = 0;
+                            gunTries = 0;
                             scannedSinceMove = false;
                             lastScanMatched = false;
                             Thread.Sleep(45);
@@ -845,6 +849,19 @@ namespace TarkovOverlay
                         if (!scannedSinceMove && msStill < 70)
                         {
                             Thread.Sleep(30);
+                            continue;
+                        }
+
+                        // Reading the whole Inspect window is slow: only when the mouse rests, twice at most, and not on an item that has its own price
+                        if (_gunPrices && !lastScanMatched && (_isPaused || scannedSinceMove) && gunTries < 2 && msStill >= (gunTries == 0 ? 500 : 1800))
+                        {
+                            gunTries++;
+                            if (ShowInspectedGun(pt)) gunTries = 2;
+                            continue;
+                        }
+                        if (_isPaused)
+                        {
+                            Thread.Sleep(80);
                             continue;
                         }
 
@@ -914,6 +931,28 @@ namespace TarkovOverlay
                     }
                 }
             }, ct);
+        }
+
+        // The price of a gun in an open Inspect window. False when there is none under the mouse.
+        private bool ShowInspectedGun(NativeMethods.POINT pt)
+        {
+            ItemMatcher matcher = _matcher;
+            if (matcher == null) return false;
+            ScanCaptureResult scan = _scanner.CaptureAndReadInspectWindow(pt.X, pt.Y, null);
+            ModdedGunMechanicResult gun = matcher.MatchModdedGunForMechanic(scan.RawPassSegments, scan.ContrastPassSegments);
+            if (!ItemMatcher.IsInspectWindow(gun, scan.RawPassSegments) && !ItemMatcher.IsInspectWindow(gun, scan.ContrastPassSegments)) return false;
+            NativeMethods.POINT now;
+            if (!NativeMethods.GetCursorPos(out now) || Math.Abs(now.X - pt.X) > 5 || Math.Abs(now.Y - pt.Y) > 5) return false;
+            Dispatcher.BeginInvoke(new Action(delegate
+            {
+                if (!_gunPrices || _isPreviewActive || matcher != _matcher) return;
+                _gunCardAt = pt;
+                _isPreviewActive = true;
+                _previewEndUtc = DateTime.UtcNow.AddSeconds(8);
+                _cursorFollowTimer.Start();
+                DisplayModdedGunMechanicCard(gun, pt.X, pt.Y);
+            }));
+            return true;
         }
 
         private static bool IsCursorVisible()
@@ -992,77 +1031,8 @@ namespace TarkovOverlay
 
             Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
 
-            menu.Items.Add("Show / Hide Spawn Location on Monitor 2", null, delegate { Dispatcher.Invoke(new Action(_mapWindow.ToggleVisible)); });
-            menu.Items.Add(new Forms.ToolStripSeparator());
-
-            _pvpMenuItem = new Forms.ToolStripMenuItem("Mode: PvP (Regular)");
-            _pvpMenuItem.Click += delegate { Dispatcher.Invoke(new Action(delegate { SwitchGameMode("regular"); })); };
-            menu.Items.Add(_pvpMenuItem);
-
-            _seasonMenuItem = new Forms.ToolStripMenuItem("Mode: PvP Season");
-            _seasonMenuItem.Click += delegate { Dispatcher.Invoke(new Action(delegate { SwitchGameMode(GameModes.Season); })); };
-            menu.Items.Add(_seasonMenuItem);
-
-            _pveMenuItem = new Forms.ToolStripMenuItem("Mode: PvE");
-            _pveMenuItem.Click += delegate { Dispatcher.Invoke(new Action(delegate { SwitchGameMode("pve"); })); };
-            menu.Items.Add(_pveMenuItem);
-            CheckModeMenu();
-
-            menu.Items.Add(new Forms.ToolStripSeparator());
-
-            _pauseMenuItem = new Forms.ToolStripMenuItem(PriceMenuText());
-            _pauseMenuItem.Click += delegate { Dispatcher.Invoke(new Action(TogglePause)); };
-            menu.Items.Add(_pauseMenuItem);
-
-            menu.Items.Add("Refresh Live Prices Now", null, delegate { Dispatcher.Invoke(new Action(delegate { LoadCatalogAsync(true); })); });
-
-            Forms.ToolStripMenuItem threshMenu = new Forms.ToolStripMenuItem("Yellow Highlight Threshold");
-            int[] thresholds = new int[] { 15000, 20000, 25000, 30000 };
-            foreach (int t in thresholds)
-            {
-                int capturedT = t;
-                Forms.ToolStripMenuItem ti = new Forms.ToolStripMenuItem(string.Format("{0:N0} ₽ / slot", t));
-                ti.Checked = (_state.HighlightPerSlotThreshold == t);
-                ti.Click += delegate
-                {
-                    Dispatcher.Invoke(new Action(delegate
-                    {
-                        _state.HighlightPerSlotThreshold = capturedT;
-                        StateStore.Save(_state);
-                        foreach (Forms.ToolStripMenuItem child in threshMenu.DropDownItems) child.Checked = (child == ti);
-                    }));
-                };
-                threshMenu.DropDownItems.Add(ti);
-            }
-            menu.Items.Add(threshMenu);
-
-            Forms.ToolStripMenuItem opMenu = new Forms.ToolStripMenuItem("Tooltip Opacity");
-            double[] ops = new double[] { 0.96, 0.85, 0.72 };
-            foreach (double op in ops)
-            {
-                double capturedOp = op;
-                Forms.ToolStripMenuItem item = new Forms.ToolStripMenuItem(Math.Round(op * 100) + "%");
-                item.Click += delegate
-                {
-                    Dispatcher.Invoke(new Action(delegate
-                    {
-                        _state.Opacity = capturedOp;
-                        StateStore.Save(_state);
-                    }));
-                };
-                opMenu.DropDownItems.Add(item);
-            }
-            menu.Items.Add(opMenu);
-
-            Forms.ToolStripMenuItem remember = new Forms.ToolStripMenuItem("Remember Map Buttons") { CheckOnClick = true, Checked = _state.RememberButtons };
-            remember.ToolTipText = "Start with Tasks, Boss, Mines, UN, Keys and Loot as you left them";
-            remember.CheckedChanged += delegate { Dispatcher.Invoke(new Action(delegate { _mapWindow.SetRememberButtons(remember.Checked); })); };
-            menu.Items.Add(remember);
-
-            menu.Items.Add("Scan Modded Gun Inspect Window (in 3 s, point at the gun)", null, delegate { InThreeSeconds(RunModdedGunInspectScan); });
-            menu.Items.Add("Preview Dynamic Island Tooltip (3s)", null, delegate { Dispatcher.Invoke(new Action(TriggerPreviewAtCursor)); });
-            menu.Items.Add("Debug Snapshot at Cursor (in 3 s)", null, delegate { InThreeSeconds(RunDebugSnapshot); });
-            menu.Items.Add(new Forms.ToolStripSeparator());
+            // Everything else is in the Settings panel of the map
+            menu.Items.Add("Show / Hide Map", null, delegate { Dispatcher.Invoke(new Action(_mapWindow.ToggleVisible)); });
             menu.Items.Add("Exit Overlay", null, delegate { Dispatcher.Invoke(new Action(Close)); });
 
             _trayIcon.ContextMenuStrip = menu;
@@ -1074,18 +1044,11 @@ namespace TarkovOverlay
             if (_state.GameMode == mode) return;
             _state.GameMode = mode;
             StateStore.Save(_state);
-            CheckModeMenu();
+            _mapWindow.RefreshSettings();
             LoadModeData();
         }
 
-        private void CheckModeMenu()
-        {
-            _pvpMenuItem.Checked = _state.GameMode == "regular";
-            _seasonMenuItem.Checked = _state.GameMode == GameModes.Season;
-            _pveMenuItem.Checked = _state.GameMode == "pve";
-        }
-
-        // Prices and maps follow the character you play. A mode chosen in the menu stays until you play another one.
+        // Prices and maps follow the character you play. A mode chosen under Settings stays until you play another one.
         private bool FollowCharacter()
         {
             string character = _mapWindow.Quests.Current, mode = GameModes.FromCharacter(character);
@@ -1095,7 +1058,7 @@ namespace TarkovOverlay
             bool changed = !unknown && mode != _state.GameMode;
             if (changed) _state.GameMode = mode;
             StateStore.Save(_state);
-            CheckModeMenu();
+            _mapWindow.RefreshSettings();
             return changed;
         }
 
@@ -1107,9 +1070,25 @@ namespace TarkovOverlay
             LoadMapsAsync();
         }
 
-        private string PriceMenuText()
+        private void RunCommand(string name)
         {
-            return _isPaused ? "Turn Price Checker On" : "Turn Price Checker Off";
+            if (name == "prices") TogglePause();
+            else if (name == "guns") ToggleGunPrices();
+            else if (name.StartsWith("mode:", StringComparison.Ordinal)) SwitchGameMode(name.Substring(5));
+            else if (name == "refresh") LoadCatalogAsync(true);
+            else if (name == "scan") InThreeSeconds(RunModdedGunInspectScan);
+            else if (name == "debug") InThreeSeconds(RunDebugSnapshot);
+            else if (name == "sample") TriggerPreviewAtCursor();
+            else if (name == "quit") Close();
+        }
+
+        private void ToggleGunPrices()
+        {
+            _gunPrices = !_gunPrices;
+            _state.GunPricesEnabled = _gunPrices;
+            StateStore.Save(_state);
+            _mapWindow.RefreshSettings();
+            if (_gunPrices) TriggerLiveHoverRefresh(null, 0, 0);
         }
 
         private void TogglePause()
@@ -1117,17 +1096,9 @@ namespace TarkovOverlay
             _isPaused = !_isPaused;
             _state.HoverPricesEnabled = !_isPaused;
             StateStore.Save(_state);
-            _mapWindow.RefreshPriceButton();
-            if (_isPaused)
-            {
-                HideTooltip();
-                _pauseMenuItem.Text = PriceMenuText();
-            }
-            else
-            {
-                _pauseMenuItem.Text = PriceMenuText();
-                TriggerLiveHoverRefresh(null, 0, 0); // Prices are not kept fresh while the checker is off
-            }
+            _mapWindow.RefreshSettings();
+            if (_isPaused) HideTooltip();
+            else TriggerLiveHoverRefresh(null, 0, 0); // Prices are not kept fresh while the checker is off
         }
 
         private void TriggerPreviewAtCursor()
@@ -1151,13 +1122,14 @@ namespace TarkovOverlay
 
             NativeMethods.POINT pt;
             NativeMethods.GetCursorPos(out pt);
+            _gunCardAt = null;
             _isPreviewActive = true;
             _cursorFollowTimer.Start();
             _previewEndUtc = DateTime.UtcNow.AddSeconds(3);
             DisplayItemTooltip(demo, pt.X, pt.Y);
         }
 
-        // The tray menu is not where the gun is: time to move the mouse there
+        // The button is not where the gun is: time to move the mouse there
         private void InThreeSeconds(Action action)
         {
             Task.Delay(3000).ContinueWith(delegate { Dispatcher.BeginInvoke(action); });
@@ -1179,6 +1151,7 @@ namespace TarkovOverlay
 
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
+                        _gunCardAt = null;
                         _isPreviewActive = true;
                         _cursorFollowTimer.Start();
                         _previewEndUtc = DateTime.UtcNow.AddSeconds(6.0);
@@ -1197,7 +1170,7 @@ namespace TarkovOverlay
                             _primarySubRightText.Visibility = Visibility.Collapsed;
                             _dividerLine.Visibility = Visibility.Collapsed;
                             _secondaryRow.Visibility = Visibility.Collapsed;
-                            _extraHintText.Text = "Make sure attached mod tiles are visible, then scan again from the tray menu";
+                            _extraHintText.Text = "Make sure attached mod tiles are visible, then scan again";
                             _extraHintText.Visibility = Visibility.Visible;
                             ShowAnimatedNearCursor(pt.X, pt.Y);
                         }
@@ -1247,6 +1220,7 @@ namespace TarkovOverlay
 
                     Dispatcher.BeginInvoke(new Action(delegate
                     {
+                        _gunCardAt = null;
                         _isPreviewActive = true;
                         _cursorFollowTimer.Start();
                         _previewEndUtc = DateTime.UtcNow.AddSeconds(3.5);
