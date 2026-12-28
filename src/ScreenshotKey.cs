@@ -80,6 +80,13 @@ namespace TarkovOverlay
             return null;
         }
 
+        // Whether Tarkov itself uses this key for anything
+        public static bool UsedByTarkov(string name)
+        {
+            try { return File.ReadAllText(SettingsFile).Contains("\"" + name + "\""); }
+            catch { return false; }
+        }
+
         // Returns null when it worked, otherwise what to tell the user
         public static string Change(string name)
         {

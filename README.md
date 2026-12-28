@@ -125,7 +125,7 @@ With `Delete raid screenshots` on (under Settings), new raid screenshots (the on
 
 ## Controls
 
-The overlay has no keys of its own, so none can get in the way of the game. The only key is Tarkov's own screenshot key, which you can change under `Settings` > `Screenshot key`.
+The overlay has no keys of its own unless you pick one, so none can get in the way of the game. `Settings` > `Show / hide key` sets a key, such as `F11`, that shows and hides the map from inside the game; other programs do not get that key while the overlay runs. Tarkov's own screenshot key can be changed under `Settings` > `Screenshot key`.
 
 | Control | Action |
 |---|---|

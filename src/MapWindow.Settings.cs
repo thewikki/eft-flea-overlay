@@ -39,6 +39,7 @@ namespace TarkovOverlay
             AddChoice(rows, "Character", new string[] { "PvP", "Season", "PvE" }, delegate { return _state.GameMode == GameModes.Season ? "Season" : _state.GameMode == "pve" ? "PvE" : "PvP"; },
                 delegate(string v) { Command("mode:" + (v == "Season" ? GameModes.Season : v == "PvE" ? "pve" : "regular")); });
             AddScreenshotKey(rows, "Screenshot key");
+            AddMapKey(rows);
             AddSwitch(rows, "Delete raid screenshots", "After they are read. Ones taken in the menus, such as your stash, are kept", delegate { return _state.AutoDeleteScreenshots; }, delegate
             {
                 _state.AutoDeleteScreenshots = !_state.AutoDeleteScreenshots;
@@ -139,7 +140,11 @@ namespace TarkovOverlay
             b.Click += delegate
             {
                 if (_waitingForKey) StopWaitingForKey(null, false);
-                else StartWaitingForKey();
+                else
+                {
+                    if (_waitingForMapKey) StopWaitingForMapKey(null, false);
+                    StartWaitingForKey();
+                }
             };
             DockPanel row = AddSettingsRow(rows, name, " ", b);
             TextBlock about = (TextBlock)((StackPanel)row.Children[1]).Children[1];
@@ -190,6 +195,11 @@ namespace TarkovOverlay
         private void OnNewScreenshotKey(object sender, KeyEventArgs e)
         {
             e.Handled = true;
+            if (_waitingForMapKey)
+            {
+                TakeMapKey(e.Key == Key.System ? e.SystemKey : e.Key);
+                return;
+            }
             TakeScreenshotKey(e.Key == Key.System ? e.SystemKey : e.Key); // F10 arrives as a system key
         }
 
@@ -202,8 +212,104 @@ namespace TarkovOverlay
             }
             string name = ScreenshotKey.NameOf(key);
             if (name == null) return; // Keep waiting: the text says which keys can be used
-            string problem = ScreenshotKey.Change(name);
+            string problem = name == _state.MapKeyName ? ScreenshotKey.Label(name) + " already shows and hides the map. Press another key" : ScreenshotKey.Change(name);
             StopWaitingForKey(problem ?? "Changed to " + ScreenshotKey.Label(name) + ". Tarkov uses it from the next start", problem != null);
+        }
+
+        // ---------- The key that shows and hides the map ----------
+
+        private ShowHideKey _mapKey;
+        private bool _waitingForMapKey;
+        private string _mapKeyMessage;
+        private bool _mapKeyMessageIsError;
+
+        private void AddMapKey(StackPanel rows)
+        {
+            Button b = CreateFilterButton("Change");
+            b.Tag = "Show / hide key";
+            b.VerticalAlignment = VerticalAlignment.Center;
+            b.Click += delegate
+            {
+                if (_waitingForMapKey) StopWaitingForMapKey(null, false);
+                else StartWaitingForMapKey();
+            };
+            DockPanel row = AddSettingsRow(rows, "Show / hide key", " ", b);
+            TextBlock about = (TextBlock)((StackPanel)row.Children[1]).Children[1];
+            _settingsRefresh.Add(delegate
+            {
+                b.Content = _waitingForMapKey ? "Cancel" : "Change";
+                SetPicked(b, true);
+                about.Text = _waitingForMapKey ? "Press F1 to F12, Insert, Pause, Scroll Lock or a numpad digit. Backspace for no key"
+                    : _mapKeyMessage ?? (string.IsNullOrEmpty(_state.MapKeyName) ? "None. A key that shows and hides this map from inside the game"
+                    : "Now " + ScreenshotKey.Label(_state.MapKeyName) + ". Other programs do not get this key while the overlay runs");
+                about.Foreground = _waitingForMapKey ? AppleYellowBrush : _mapKeyMessage == null ? TextSecondaryBrush : _mapKeyMessageIsError ? AppleRedBrush : AppleGreenBrush;
+            });
+        }
+
+        // At the start, and after a change. False when another program has the key
+        public bool ApplyMapKey()
+        {
+            if (_mapKey == null)
+            {
+                if (string.IsNullOrEmpty(_state.MapKeyName)) return true;
+                _mapKey = new ShowHideKey(ToggleVisible);
+            }
+            // Never take the screenshot key away from Tarkov
+            bool clash = !string.IsNullOrEmpty(_state.MapKeyName) && ScreenshotKey.Current() == _state.MapKeyName;
+            bool ok = _mapKey.Set(clash ? null : _state.MapKeyName) && !clash;
+            _mapKeyMessage = ok ? null : ScreenshotKey.Label(_state.MapKeyName) + (clash ? " is Tarkov's screenshot key, so it does not work here. Pick another one" : " is taken by another program. Pick another one");
+            _mapKeyMessageIsError = !ok;
+            return ok;
+        }
+
+        public void ReleaseMapKey()
+        {
+            if (_mapKey != null) _mapKey.Dispose();
+            _mapKey = null;
+        }
+
+        private void StartWaitingForMapKey()
+        {
+            if (_waitingForKey) StopWaitingForKey(null, false);
+            _waitingForMapKey = true;
+            _mapKeyMessage = null;
+            if (_mapKey != null) _mapKey.Set(null); // Otherwise pressing the present key would hide the map
+            Activate();
+            Focus();
+            PreviewKeyDown -= OnNewScreenshotKey;
+            PreviewKeyDown += OnNewScreenshotKey;
+            RefreshSettings();
+        }
+
+        private void StopWaitingForMapKey(string message, bool isError)
+        {
+            _waitingForMapKey = false;
+            PreviewKeyDown -= OnNewScreenshotKey;
+            if (ApplyMapKey())
+            {
+                _mapKeyMessage = message;
+                _mapKeyMessageIsError = isError;
+            }
+            RefreshSettings();
+        }
+
+        private void TakeMapKey(Key key)
+        {
+            if (key == Key.Escape)
+            {
+                StopWaitingForMapKey(null, false);
+                return;
+            }
+            string name = key == Key.Back ? "" : ScreenshotKey.NameOf(key);
+            if (name == null) return;
+            if (name != "" && ScreenshotKey.UsedByTarkov(name))
+            {
+                StopWaitingForMapKey(ScreenshotKey.Label(name) + " already does something in Tarkov. Pick another one", true);
+                return;
+            }
+            _state.MapKeyName = name;
+            StateStore.Save(_state);
+            StopWaitingForMapKey(name == "" ? "No key" : ScreenshotKey.Label(name) + " now shows and hides the map", false);
         }
 
         // ---------- First start ----------
@@ -295,6 +401,7 @@ namespace TarkovOverlay
         {
             if (_settingsPanel == null || _settingsPanel.Visibility != Visibility.Visible) return;
             if (_waitingForKey) StopWaitingForKey(null, false);
+            if (_waitingForMapKey) StopWaitingForMapKey(null, false);
             _settingsPanel.Visibility = Visibility.Collapsed;
             if (!_isMapPopoverOpen) _popoverBackdrop.Visibility = Visibility.Collapsed;
         }
