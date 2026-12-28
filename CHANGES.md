@@ -47,7 +47,8 @@ Rows marked **PR** are also in [pull request #1](https://github.com/Mattizzle360
 | Optional quest steps hidden (button shows them), quests picked with + or ★ at the top, "Quest done" with undo | 330ace0 | `MapWindow.cs`, `MapWindow.Route.cs`, `MapDataService.cs` | |
 | "This raid" shows only this raid's extracts and your active quests for this map or any map, with matching numbers | 3890f9d | `MapWindow.cs` | |
 | The line to the closest extract stays next to one you picked; clicking a picked extract, task or key again unselects it | c0356ce | `MapWindow.cs` | |
-| No keys of its own (F7 to F10 removed); gun scan and debug picture are in the tray menu, with 3 s to point at the gun | 1a1b90e | `OverlayWindow.cs` | |
+| No keys of its own (F7 to F10 removed) | 1a1b90e | `OverlayWindow.cs` | |
+| Settings panel on the map instead of the tray menu; `Guns` switch: the price of an inspected gun with its mods appears by itself | 524fe0e | `MapWindow.Settings.cs`, `OverlayWindow.cs`, `ItemMatcher.cs` | |
 
 ## Stash
 
