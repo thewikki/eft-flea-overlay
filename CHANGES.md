@@ -50,6 +50,7 @@ Rows marked **PR** are also in [pull request #1](https://github.com/Mattizzle360
 | No keys of its own (F7 to F10 removed) | 1a1b90e | `OverlayWindow.cs` | |
 | Settings panel on the map instead of the tray menu; `Guns` switch: the price of an inspected gun with its mods appears by itself | 524fe0e | `MapWindow.Settings.cs`, `OverlayWindow.cs`, `ItemMatcher.cs` | |
 | Tarkov's screenshot key can be changed under `Settings` (only with Tarkov closed, the old file is kept), a Getting started panel, the map opens on a plain double-click | bd291a1 | `ScreenshotKey.cs`, `MapWindow.Settings.cs`, `Program.cs` | |
+| A key you pick under `Settings` shows and hides the map (none by default) | 0673672 | `ShowHideKey.cs`, `MapWindow.Settings.cs` | |
 
 ## Stash
 
