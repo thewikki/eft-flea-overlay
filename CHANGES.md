@@ -49,6 +49,7 @@ Rows marked **PR** are also in [pull request #1](https://github.com/Mattizzle360
 | The line to the closest extract stays next to one you picked; clicking a picked extract, task or key again unselects it | c0356ce | `MapWindow.cs` | |
 | No keys of its own (F7 to F10 removed) | 1a1b90e | `OverlayWindow.cs` | |
 | Settings panel on the map instead of the tray menu; `Guns` switch: the price of an inspected gun with its mods appears by itself | 524fe0e | `MapWindow.Settings.cs`, `OverlayWindow.cs`, `ItemMatcher.cs` | |
+| Tarkov's screenshot key can be changed under `Settings` (only with Tarkov closed, the old file is kept), a Getting started panel, the map opens on a plain double-click | bd291a1 | `ScreenshotKey.cs`, `MapWindow.Settings.cs`, `Program.cs` | |
 
 ## Stash
 
@@ -59,6 +60,6 @@ Rows marked **PR** are also in [pull request #1](https://github.com/Mattizzle360
 ## Good to know
 
 - Most later parts build on earlier ones, and several commits hold more than one feature, so a plain cherry-pick can give conflicts in `MapWindow.cs`. The Stash, Items and quest details parts all need the quest progress part (bf1b7db).
-- Like the original, it only uses screenshots you take, what is on the screen, and Tarkov's log files. It never presses keys or touches the game.
+- Like the original, it only uses screenshots you take, what is on the screen, and Tarkov's log files. It never presses keys or touches the game. The only thing it can change is Tarkov's screenshot key, when you ask for it and the game is closed.
 - What extracts need is typed in from the Escape from Tarkov Wiki (26 December 2026), so a game patch can make it outdated.
 - The stash reader was tested on real 2560x1440 screenshots; other sizes only on scaled ones.
