@@ -42,6 +42,7 @@ namespace TarkovOverlay
                         if (loaded.RecentSearches == null) loaded.RecentSearches = new List<string>();
                         if (loaded.LayersOn == null) loaded.LayersOn = new OverlayState().LayersOn;
                         if (loaded.LootTypes == null) loaded.LootTypes = new OverlayState().LootTypes;
+                        if (!json.Contains("\"WelcomeSeen\"")) loaded.WelcomeSeen = true; // Used before the panel existed
                         return loaded;
                     }
                 }

@@ -195,6 +195,8 @@ namespace TarkovOverlay
         public bool OptionalQuestSteps { get; set; } // Also list the steps a quest can be finished without
         public bool ScavExtractsOnMap { get; set; } // Also while the list shows only PMC extracts
 
+        public bool WelcomeSeen { get; set; } // The Getting started panel was closed once
+
         public OverlayState()
         {
             Left = 24;

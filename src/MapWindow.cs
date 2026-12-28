@@ -948,6 +948,7 @@ namespace TarkovOverlay
             _clippedContentHost.Children.Add(BuildTopCenterNotch());
             _clippedContentHost.Children.Add(BuildMapSelectorPopover());
             _clippedContentHost.Children.Add(BuildSettingsPanel());
+            _clippedContentHost.Children.Add(BuildWelcomePanel());
 
             rootShell.Children.Add(_clippedContentHost);
 

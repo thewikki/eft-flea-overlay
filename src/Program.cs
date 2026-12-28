@@ -24,7 +24,8 @@ namespace TarkovOverlay
             System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
             Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
 
-            bool showMap = args != null && Array.IndexOf(args, "--show-map") >= 0;
+            // A plain double-click opens the map; --show-map from older shortcuts still works
+            bool showMap = args == null || Array.IndexOf(args, "--tray") < 0;
 
             bool createdNew;
             using (Mutex mutex = new Mutex(true, "EFT_Flea_Cursor_Overlay_SingleInstance_v2", out createdNew))

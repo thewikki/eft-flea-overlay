@@ -8,23 +8,29 @@ A lightweight, **100% external** Apple Dynamic Island–styled Windows companion
 2. **2nd-Monitor Frameless Photo-Realistic Raid Map + Dynamic Island Notch:** Full-bleed rounded photo-realistic Tarkov terrain (adaptive aspect ratio per map) paired with a floating jet-black **Dynamic Island Notch** (`#F8000000`, `22px` corners, glowing status dot, clickable map picker, inline `LOCKED`/`AUTO` chip, nearest PMC threat, and facing/coords), symmetrical corner pills (`↑N | Del:ON/OFF` and `★ Tasks | Boss | Mines | – | ×`), and a slim **Bottom Dynamic Island Dock** with the tabs `Extracts | Tasks | Keys | Loot | Items | Stash`: click a tab or the arrow on the right to open its list. Passively detects the map you queued into from Tarkov's read-only `Logs` folder and locks your raid map so moving mid-raid **never jumps maps**, while drawing **highlighted Quest Item (`★` gold) & Task (`◆` purple) buildings**, **Boss spawn zones**, and **Minefield/Sniper borders**. Cursor price tooltips stay strictly on your primary monitor.
 
 > **Windows 11 PrintScreen Tip:** Windows 11 intercepts `PrintScreen` by default to open Snipping Tool before Tarkov sees it. Either:
-> - **Option A (Easiest):** In Tarkov, go to `Settings -> Controls -> Take screenshot` and rebind it to **`F12`** or **`Insert`**, OR
+> - **Option A (Easiest):** With Tarkov closed, open `Settings` on the map and click `Change` beside **Screenshot key**. Or in Tarkov, go to `Settings -> Controls -> Take screenshot` and rebind it to **`F12`** or **`Insert`**, OR
 > - **Option B:** In Windows 11, go to `Settings -> Accessibility -> Keyboard` and turn **OFF** *"Use the Print screen key to open screen capture"*.
 
-> **100% External / Zero Game Attachment:** Never attaches to Escape from Tarkov, never opens its process, never reads memory, never hooks DirectX, and never modifies game files. Set Tarkov Display Mode to **Borderless**.
+> **100% External / Zero Game Attachment:** Never attaches to Escape from Tarkov, never opens its process, never reads memory, and never hooks DirectX. The one thing it can change is the screenshot key in Tarkov's settings file (`Control.ini`), only when you click `Change` for it and only while Tarkov is closed; the file as it was is kept beside it. Set Tarkov Display Mode to **Borderless**.
 
 > **Use at your own risk:** external does not mean approved. Battlestate Games has not said that OCR or map-position tools are allowed.
 
+## Download
+
+Get `TarkovOverlay.exe` from the [latest release](https://github.com/jordan01236/eft-flea-overlay/releases/latest), put it in any folder and double-click it. Nothing to install (64-bit Windows 10 2004 or newer, or Windows 11). A short *Getting started* panel opens the first time.
+
+The exe is not signed, so Windows SmartScreen may warn about an unknown publisher: `More info` > `Run anyway`. If you would rather not, build it yourself.
+
 ## Build
 
-Install the .NET 10 SDK, then run `build.ps1` to produce `TarkovOverlay.exe`. The exe runs on PCs without .NET. Start it with `--show-map` (or `Launch-Overlay.bat`) to open the map right away.
+Install the .NET 10 SDK, then run `build.ps1` to produce `TarkovOverlay.exe`. The exe runs on PCs without .NET. The map opens when it starts; with `--tray` it starts with only the icon beside the clock.
 
 ## Quick Start
 
 1. Set Escape from Tarkov to **Borderless** (`Settings -> Graphics -> Screen Mode`).
-2. Double-click **EFT Flea Overlay** on your Desktop (or `Launch-Overlay.bat`).
+2. Double-click `TarkovOverlay.exe`. With Tarkov closed, click `Change` beside **Screenshot key** (in *Getting started* or `Settings`) and press the key you want, such as `F11`.
 3. **Price Check (off by default):** Turn it on with `Prices:OFF` on the map, then hover any item in your stash or in-raid — the Dynamic Island capsule pops up above your cursor (refreshes live via HTTP ETag on every re-hover) and disappears automatically when you move off.
-4. **Where Did I Spawn?:** Press **`PrintScreen`** in-raid — the Spawn & Extract Map pops up automatically on your **2nd monitor** showing where you are, which way you're facing, nearby PMC spawns, and clickable extract routes.
+4. **Where Did I Spawn?:** Press your screenshot key in-raid — the Spawn & Extract Map pops up automatically on your **2nd monitor** showing where you are, which way you're facing, nearby PMC spawns, and clickable extract routes.
 
 ## How prices and scanning work
 
@@ -109,7 +115,7 @@ Take a Tarkov screenshot of your character screen (`GEAR`) outside a raid. The o
 - `End` as screenshot key also scrolls the stash to the bottom, so use another key such as `F12`.
 - 1440p and 4K are read best. At 1080p a few items can be missed.
 
-Tarkov's own files, memory and network are not used, only the screenshot.
+Only the screenshot is used for this, not Tarkov's memory or network.
 
 Keep your mouse outside the stash when you take the picture: the name that Tarkov shows under it hides other items. The item under the mouse is still counted by that name, and squares that could not be read are listed until you take that part again.
 
@@ -119,11 +125,11 @@ With `Delete raid screenshots` on (under Settings), new raid screenshots (the on
 
 ## Controls
 
-The overlay has no keys of its own, so none can get in the way of the game. The only key is the screenshot key you set in Tarkov.
+The overlay has no keys of its own, so none can get in the way of the game. The only key is Tarkov's own screenshot key, which you can change under `Settings` > `Screenshot key`.
 
 | Control | Action |
 |---|---|
-| **`PrintScreen`** | Drop live directional spawn pin & pop up Spawn/Extract Map on **Monitor 2** |
+| **Your screenshot key** | Drop live directional spawn pin & pop up Spawn/Extract Map on **Monitor 2** |
 | **Mouse wheel** or **`+` / `−`** | Zoom the map, up to 8x. The number between them returns to the whole map |
 | **Drag the map** | Move around while zoomed in. Drag the title in the top middle to move the window |
 | **`Me`** | Zoom to your last position, from any zoom level. This also happens by itself after each raid screenshot. Grey while your position is not known |

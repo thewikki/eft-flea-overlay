@@ -174,7 +174,8 @@ namespace TarkovOverlay
             };
             LoadCatalogAsync(false);
             LoadMapsAsync();
-            if (_showMapOnStart) _mapWindow.ShowWhenReady();
+            if (!_state.WelcomeSeen) _mapWindow.ShowWelcome();
+            if (_showMapOnStart || !_state.WelcomeSeen) _mapWindow.ShowWhenReady();
             if (!_scanner.IsAvailable)
             {
                 ShowTrayBalloon("Item detection is off", "Windows has no OCR language installed. Add one in Settings > Time & language > Language, then restart the overlay.");
