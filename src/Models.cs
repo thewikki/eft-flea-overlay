@@ -191,7 +191,11 @@ namespace TarkovOverlay
         public List<string> LootTypes { get; set; } // Container kinds shown by the loot layer
 
         public bool LootNearMe { get; set; }      // All loot in view while zoomed in on your position
-        public bool TasksAllMaps { get; set; }   // The Tasks list also has the quests of the other maps
+        public bool TasksAllMaps { get; set; }   // Before TaskMaps: the Tasks list also has the quests of the other maps
+        public List<string> TaskMaps { get; set; } // Whose quests are listed: "all", "auto" (the open map), or "none" and map names
+        public double SheetHeight { get; set; }  // The bottom panel; 0 = size it automatically
+        public double SheetLeft { get; set; }    // Room left free beside it
+        public double SheetRight { get; set; }
         public bool OptionalQuestSteps { get; set; } // Also list the steps a quest can be finished without
         public bool ScavExtractsOnMap { get; set; } // Also while the list shows only PMC extracts
 

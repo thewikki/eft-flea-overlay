@@ -53,7 +53,11 @@ Quests without an exact spot, such as "eliminate Scavs on Customs", are in the l
 
 A quest that can be done at any of several places is one line in the list, for example `2 POSSIBLE PLACES`; the map still shows each place, and a route uses the one that suits it best. Quests that exist once for BEAR and once for USEC show your side's version as soon as one of them is started or finished.
 
-`All maps` / `This map` beside the filters chooses whether the list has the quests of every map (those of the open map first) or only the open one. Outside a raid, clicking a quest of another map opens that map.
+The line of maps under the search box chooses whose quests are listed: `Current map` follows the map that is open, `All maps` lists everything, and `No map` has the quests that are not tied to a map. Click several maps to list them together. A raid switches to `Current map` by itself until you pick something else, and your own choice comes back after it.
+
+Unless you list all maps, each map's quests are in two groups: `NOTHING NEEDED` (open rooms, items lying around, kills) and `BRING A KEY OR ITEM` (keys, markers, items to leave there, certain weapons or gear). What a step needs is also on its line. This goes by step, so one quest can be in both groups, and it only knows what tarkov.dev lists.
+
+The panel stays open while you move and zoom the map or pick something in it; close it with the arrow. Drag its top edge or the small bar to make it higher, and its left or right edge to make it narrower. Double-click an edge for the automatic size. Outside a raid, clicking a quest of another map opens that map.
 
 `Details` on a quest opens everything it needs: the steps, and each item with its picture, how many you have of how many (`1/2`), whether it must be found in raid, and what your stash screenshots show. The number on the `Tasks` tab is the number of quest lines with the chosen filter.
 

@@ -112,10 +112,12 @@ namespace TarkovOverlay
         public double Y { get; set; }
         public double Z { get; set; }
         public List<WorldPoint2D> Outline { get; set; }
+        public List<string> Needs { get; set; } // Keys and items to bring; empty when you can just go and do it
 
         public MapTaskSpot()
         {
             Outline = new List<WorldPoint2D>();
+            Needs = new List<string>();
         }
 
         public string UniqueKey
@@ -519,7 +521,7 @@ namespace TarkovOverlay
                 {
                     try
                     {
-                        AttachTasksToMaps(tasksTask.Result, tasksEnTask.Result, mapById);
+                        AttachTasksToMaps(tasksTask.Result, tasksEnTask.Result, mapById, itemsEn);
                     }
                     catch { }
                     try
@@ -867,7 +869,7 @@ namespace TarkovOverlay
             }
         }
 
-        private static void AttachTasksToMaps(string tasksJson, string tasksEnJson, Dictionary<string, TarkovMapData> mapById)
+        private static void AttachTasksToMaps(string tasksJson, string tasksEnJson, Dictionary<string, TarkovMapData> mapById, Dictionary<string, string> itemsEn)
         {
             Dictionary<string, string> ten = ParseStringTable(tasksEnJson);
             Dictionary<string, object> root = Json.ParseObject(tasksJson);
@@ -901,7 +903,7 @@ namespace TarkovOverlay
                 string taskName = ResolveEn(ten, GetString(task, "name"), "");
                 if (string.IsNullOrEmpty(taskName)) continue;
                 if (!task.ContainsKey("objectives") || !(task["objectives"] is ArrayList)) continue;
-                AddExtractSpots(task, kv.Key, taskName, ten, mapById);
+                AddExtractSpots(task, kv.Key, taskName, ten, mapById, itemsEn);
 
                 foreach (object objRaw in (ArrayList)task["objectives"])
                 {
@@ -918,6 +920,7 @@ namespace TarkovOverlay
                         questItemNames.TryGetValue(qItemId, out qItemName);
                     }
 
+                    List<string> needs = NeedsOf(obj, itemsEn, qItemName);
                     string kind = "visit";
                     if (string.Equals(objType, "findQuestItem", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrEmpty(qItemName))
                         kind = "quest_item";
@@ -966,6 +969,7 @@ namespace TarkovOverlay
                                 ObjectiveText = desc,
                                 QuestItemName = qItemName ?? "",
                                 Optional = optional,
+                                Needs = needs,
                                 Kind = "quest_item",
                                 X = cx,
                                 Y = cy,
@@ -1009,6 +1013,7 @@ namespace TarkovOverlay
                                 ObjectiveText = desc,
                                 QuestItemName = qItemName ?? "",
                                 Optional = optional,
+                                Needs = needs,
                                 Kind = kind,
                                 X = cx,
                                 Y = cy,
@@ -1036,11 +1041,60 @@ namespace TarkovOverlay
                     }
                 }
                 AddTasksWithoutPlace(task, kv.Key, taskName, ten, mapById, anyMap);
+                AddNeedsWithoutPlace(task, kv.Key, ten, mapById, anyMap, itemsEn);
+            }
+        }
+
+        // What you must have with you for one step of a quest
+        private static List<string> NeedsOf(Dictionary<string, object> obj, Dictionary<string, string> itemsEn, string questItem)
+        {
+            List<string> needs = new List<string>();
+            string type = GetString(obj, "type");
+            foreach (object group in GetList(obj, "requiredKeys")) AddNeed(needs, group is ArrayList ? (ArrayList)group : new ArrayList { group }, itemsEn, "a key", 1);
+            string marker = GetString(obj, "markerItem");
+            if (!string.IsNullOrEmpty(marker)) AddNeed(needs, new ArrayList { marker }, itemsEn, "a marker", 1);
+            if (type == "plantItem") AddNeed(needs, GetList(obj, "items"), itemsEn, "an item to leave there", (int)GetDouble(obj, "count"));
+            if (type == "plantQuestItem") needs.Add(string.IsNullOrEmpty(questItem) ? "a quest item" : questItem);
+            if (type == "useItem") AddNeed(needs, GetList(obj, "useAny"), itemsEn, "an item to use there", 1);
+            AddNeed(needs, GetList(obj, "usingWeapon"), itemsEn, "certain weapons", 1);
+            if (GetList(obj, "wearing").Count > 0) needs.Add("certain gear");
+            return needs;
+        }
+
+        private static void AddNeed(List<string> needs, ArrayList list, Dictionary<string, string> itemsEn, string otherwise, int count)
+        {
+            if (list.Count == 0) return;
+            HashSet<string> ids = new HashSet<string>();
+            CollectIds(list, ids);
+            List<string> names = new List<string>();
+            foreach (string id in ids)
+            {
+                string name = ResolveEn(itemsEn, id + " Name", "");
+                if (name.Length > 0 && !names.Contains(name)) names.Add(name);
+            }
+            string text = names.Count == 0 || names.Count > 2 ? otherwise : (count > 1 ? count + "× " : "") + string.Join(" or ", names);
+            if (!needs.Contains(text)) needs.Add(text);
+        }
+
+        // A line without a spot can hold several steps, and needs what each of them needs
+        private static void AddNeedsWithoutPlace(Dictionary<string, object> task, string id, Dictionary<string, string> ten, Dictionary<string, TarkovMapData> mapById, List<MapTaskSpot> anyMap, Dictionary<string, string> itemsEn)
+        {
+            List<MapTaskSpot> spots = anyMap.FindAll(delegate(MapTaskSpot t) { return t.QuestId == id; });
+            foreach (TarkovMapData map in new HashSet<TarkovMapData>(mapById.Values)) spots.AddRange(map.Tasks.FindAll(delegate(MapTaskSpot t) { return t.QuestId == id && t.NoPlace; }));
+            foreach (MapTaskSpot spot in spots)
+            {
+                List<string> steps = new List<string>(spot.ObjectiveText.Split(new string[] { " · " }, StringSplitOptions.RemoveEmptyEntries));
+                foreach (object raw in GetList(task, "objectives"))
+                {
+                    Dictionary<string, object> obj = raw as Dictionary<string, object>;
+                    if (obj == null || IsOptional(obj) || !steps.Contains(ResolveEn(ten, GetString(obj, "description"), ""))) continue;
+                    foreach (string need in NeedsOf(obj, itemsEn, "")) if (!spot.Needs.Contains(need)) spot.Needs.Add(need);
+                }
             }
         }
 
         // "Use the paid vehicle extraction": the spot is that extract
-        private static void AddExtractSpots(Dictionary<string, object> task, string id, string taskName, Dictionary<string, string> ten, Dictionary<string, TarkovMapData> mapById)
+        private static void AddExtractSpots(Dictionary<string, object> task, string id, string taskName, Dictionary<string, string> ten, Dictionary<string, TarkovMapData> mapById, Dictionary<string, string> itemsEn)
         {
             foreach (object raw in GetList(task, "objectives"))
             {
@@ -1051,7 +1105,9 @@ namespace TarkovOverlay
                 {
                     MapExtractPoint ex = map.Extracts.Find(delegate(MapExtractPoint e) { return string.Equals(e.GameName, exit, StringComparison.OrdinalIgnoreCase); });
                     if (ex == null) continue;
-                    map.Tasks.Add(new MapTaskSpot { QuestId = id, TaskName = taskName, ObjectiveText = ResolveEn(ten, GetString(obj, "description"), ""), QuestItemName = "", Kind = "extract", Optional = IsOptional(obj), X = ex.X, Y = ex.Y, Z = ex.Z });
+                    List<string> needs = NeedsOf(obj, itemsEn, "");
+                    if (!string.IsNullOrEmpty(ex.Note)) needs.Add(ex.Note);
+                    map.Tasks.Add(new MapTaskSpot { QuestId = id, TaskName = taskName, ObjectiveText = ResolveEn(ten, GetString(obj, "description"), ""), QuestItemName = "", Kind = "extract", Optional = IsOptional(obj), Needs = needs, X = ex.X, Y = ex.Y, Z = ex.Z });
                 }
             }
         }
