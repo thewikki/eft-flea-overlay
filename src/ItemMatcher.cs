@@ -389,6 +389,23 @@ namespace TarkovOverlay
             return res;
         }
 
+        // The stash shows short names only, and an item's own tooltip is right at the mouse. A full gun name further away is the title of an Inspect window.
+        public static bool IsInspectWindow(ModdedGunMechanicResult gun, List<OcrTextSegment> segments)
+        {
+            if (gun == null || gun.BaseGun == null || gun.DetectedMods.Count < 2 || segments == null) return false;
+            string[] words = ToConfusableKey(Normalize(gun.BaseGun.Name)).Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length < 2) return false;
+            foreach (OcrTextSegment s in segments)
+            {
+                if (s.DistanceToCursor < 60) continue;
+                HashSet<string> seen = new HashSet<string>(ToConfusableKey(Normalize(s.Text)).Split(' '));
+                int hits = 0;
+                foreach (string w in words) if (seen.Contains(w)) hits++;
+                if (hits >= 2 && hits * 10 >= words.Length * 6) return true;
+            }
+            return false;
+        }
+
         private static List<CandidateEntry> BuildCandidatesFromSegments(List<OcrTextSegment> segments)
         {
             List<CandidateEntry> list = new List<CandidateEntry>();

@@ -5,37 +5,43 @@
 A lightweight, **100% external** Apple Dynamic Island–styled Windows companion overlay for **Escape from Tarkov** with two seamless features:
 
 1. **Dynamic Island Cursor Price Tooltip:** Hover over any sellable item (Flea Market or Trader) to see the live **most recent lowest Flea price** (with live `$` / `€` equivalents) vs the **highest offer across all 9 traders**, highlighted in **Apple Yellow** for items averaging **≥ 20,000 ₽ per 1×1 slot**.
-2. **2nd-Monitor Frameless Photo-Realistic Raid Map + Dynamic Island Notch:** Full-bleed rounded photo-realistic Tarkov terrain (adaptive aspect ratio per map) paired with a floating jet-black **Dynamic Island Notch** (`#F8000000`, `22px` corners, glowing status dot, clickable map picker, inline `LOCKED`/`AUTO` chip, nearest PMC threat, and facing/coords), symmetrical corner pills (`↑N | Del:ON/OFF` and `★ Tasks | Boss | Mines | – | ×`), and a slim **Bottom Dynamic Island Dock** with the tabs `Extracts | Tasks | Keys | Loot | Items | Stash`: click a tab or the arrow on the right to open its list. Passively detects the map you queued into from Tarkov's read-only `Logs` folder and locks your raid map so moving mid-raid **never jumps maps**, while drawing **highlighted Quest Item (`★` gold) & Task (`◆` purple) buildings**, **Boss spawn zones**, and **Minefield/Sniper borders**. Cursor price tooltips stay strictly on your primary monitor.
+2. **2nd-Monitor Frameless Photo-Realistic Raid Map + Dynamic Island Notch:** Full-bleed rounded photo-realistic Tarkov terrain (adaptive aspect ratio per map) paired with a floating jet-black **Dynamic Island Notch** (`#F8000000`, `22px` corners, glowing status dot, clickable map picker, inline `Locked`/`Auto` chip, nearest PMC threat, and facing/coords), symmetrical corner pills (`↑N | Prices | Guns | Settings` and `Tasks | Boss | Mines | UN | Keys | Loot | – | ×`), and a slim **Bottom Dynamic Island Dock** with the tabs `Extracts | Tasks | Keys | Loot | Items | Stash`: click a tab or the arrow on the right to open its list. Passively detects the map you queued into from Tarkov's read-only `Logs` folder and locks your raid map so moving mid-raid **never jumps maps**, while drawing **highlighted Quest Item (`★` gold) & Task (`◆` purple) buildings**, **Boss spawn zones**, and **Minefield/Sniper borders**. Cursor price tooltips stay strictly on your primary monitor.
 
 > **Windows 11 PrintScreen Tip:** Windows 11 intercepts `PrintScreen` by default to open Snipping Tool before Tarkov sees it. Either:
-> - **Option A (Easiest):** In Tarkov, go to `Settings -> Controls -> Take screenshot` and rebind it to **`F12`** or **`Insert`**, OR
+> - **Option A (Easiest):** With Tarkov closed, open `Settings` on the map and click `Change` beside **Screenshot key**. Or in Tarkov, go to `Settings -> Controls -> Take screenshot` and rebind it to **`F12`** or **`Insert`**, OR
 > - **Option B:** In Windows 11, go to `Settings -> Accessibility -> Keyboard` and turn **OFF** *"Use the Print screen key to open screen capture"*.
 
-> **100% External / Zero Game Attachment:** Never attaches to Escape from Tarkov, never opens its process, never reads memory, never hooks DirectX, and never modifies game files. Set Tarkov Display Mode to **Borderless**.
+> **100% External / Zero Game Attachment:** Never attaches to Escape from Tarkov, never opens its process, never reads memory, and never hooks DirectX. The one thing it can change is the screenshot key in Tarkov's settings file (`Control.ini`), only when you click `Change` for it and only while Tarkov is closed; the file as it was is kept beside it. Set Tarkov Display Mode to **Borderless**.
 
 > **Use at your own risk:** external does not mean approved. Battlestate Games has not said that OCR or map-position tools are allowed.
 
+## Download
+
+Get `TarkovOverlay.exe` from the [latest release](https://github.com/jordan01236/eft-flea-overlay/releases/latest), put it in any folder and double-click it. Nothing to install (64-bit Windows 10 2004 or newer, or Windows 11). A short *Getting started* panel opens the first time.
+
+The exe is not signed, so Windows SmartScreen may warn about an unknown publisher: `More info` > `Run anyway`. If you would rather not, build it yourself.
+
 ## Build
 
-Install the .NET 10 SDK, then run `build.ps1` to produce `TarkovOverlay.exe`. The exe runs on PCs without .NET. Start it with `--show-map` (or `Launch-Overlay.bat`) to open the map right away.
+Install the .NET 10 SDK, then run `build.ps1` to produce `TarkovOverlay.exe`. The exe runs on PCs without .NET. The map opens when it starts; with `--tray` it starts with only the icon beside the clock.
 
 ## Quick Start
 
 1. Set Escape from Tarkov to **Borderless** (`Settings -> Graphics -> Screen Mode`).
-2. Double-click **EFT Flea Overlay** on your Desktop (or `Launch-Overlay.bat`).
-3. **Price Check (off by default):** Turn it on with `Prices:OFF` on the map, then hover any item in your stash or in-raid — the Dynamic Island capsule pops up above your cursor (refreshes live via HTTP ETag on every re-hover) and disappears automatically when you move off.
-4. **Where Did I Spawn?:** Press **`PrintScreen`** in-raid — the Spawn & Extract Map pops up automatically on your **2nd monitor** showing where you are, which way you're facing, nearby PMC spawns, and clickable extract routes.
+2. Double-click `TarkovOverlay.exe`. With Tarkov closed, click `Change` beside **Screenshot key** (in *Getting started* or `Settings`) and press the key you want, such as `F11`.
+3. **Price Check (off by default):** Click `Prices` in the top left of the map (the dot turns green), then hover any item in your stash or in-raid — the Dynamic Island capsule pops up above your cursor (refreshes live via HTTP ETag on every re-hover) and disappears automatically when you move off.
+4. **Where Did I Spawn?:** Press your screenshot key in-raid — the Spawn & Extract Map pops up automatically on your **2nd monitor** showing where you are, which way you're facing, nearby PMC spawns, and clickable extract routes.
 
 ## How prices and scanning work
 
-- Prices, quests and maps follow the character you play (PvP, PvP season or PvE), as Tarkov's logs tell it; the tray menu changes it by hand. The season flea market only takes euros, so its prices are shown in euros and converted to roubles with the rate for buying euros. Until players can sell there, trader prices are used.
+- Prices, quests and maps follow the character you play (PvP, PvP season or PvE), as Tarkov's logs tell it; `Settings` on the map changes it by hand. The season flea market only takes euros, so its prices are shown in euros and converted to roubles with the rate for buying euros. Until players can sell there, trader prices are used.
 - What tarkov.dev sends is also kept in `%APPDATA%\TarkovFleaOverlay` (about 4 MB per character type, and up to 250 MB for all map pictures). It is only downloaded again when it changed, and if tarkov.dev is down the overlay works with the saved copy and says from when it is. A map picture is saved the first time you open that map.
 - Flea and trader are compared **after the Flea listing fee** (base rate, without hideout or skill discounts). The tooltip shows the after-fee amount and how long ago tarkov.dev last saw the price.
-- The area around the cursor (860x220 px) is read only while Tarkov is the active window. It is held in memory and never saved, except with Debug Snapshot in the tray menu (`%APPDATA%\TarkovFleaOverlay`).
+- The area around the cursor (860x220 px) is read only while Tarkov is the active window. It is held in memory and never saved, except with `Debug picture in 3 s` under Settings (`%APPDATA%\TarkovFleaOverlay`).
 
 ## Map layers
 
-`★ Tasks`, `Boss`, `UN`, `Keys` and `Loot` are hidden at first; click them to show or hide them. The overlay remembers which ones were on (tray icon: `Remember Map Buttons`). (`Keys` and `Loot` need a window at least about 915 wide, or use the drawer). After a raid screenshot, possible PMC spawns 35-180 m away turn orange and the title shows the nearest one. These are fixed spawn points, not live players.
+`★ Tasks`, `Boss`, `UN`, `Keys` and `Loot` are hidden at first; click them to show or hide them. The overlay remembers which ones were on (Settings: `Remember map buttons`). (`Keys` and `Loot` need a window at least about 915 wide, or use the drawer). After a raid screenshot, possible PMC spawns 35-180 m away turn orange and the title shows the nearest one. These are fixed spawn points, not live players.
 
 Labyrinth, Terminal and Icebreaker are included. tarkov.dev has no extracts or containers for Terminal yet, and no containers for Icebreaker. The first time a map opens, its picture is downloaded, which takes a few seconds.
 
@@ -47,7 +53,11 @@ Quests without an exact spot, such as "eliminate Scavs on Customs", are in the l
 
 A quest that can be done at any of several places is one line in the list, for example `2 POSSIBLE PLACES`; the map still shows each place, and a route uses the one that suits it best. Quests that exist once for BEAR and once for USEC show your side's version as soon as one of them is started or finished.
 
-`All maps` / `This map` beside the filters chooses whether the list has the quests of every map (those of the open map first) or only the open one. Outside a raid, clicking a quest of another map opens that map.
+The line of maps under the search box chooses whose quests are listed: `Current map` follows the map that is open, `All maps` lists everything, and `No map` has the quests that are not tied to a map. Click several maps to list them together. A raid switches to `Current map` by itself until you pick something else, and your own choice comes back after it.
+
+Unless you list all maps, each map's quests are in two groups: `NOTHING NEEDED` (open rooms, items lying around, kills) and `BRING A KEY OR ITEM` (keys, markers, items to leave there, certain weapons or gear). What a step needs is also on its line. This goes by step, so one quest can be in both groups, and it only knows what tarkov.dev lists.
+
+The panel stays open while you move and zoom the map or pick something in it; close it with the arrow. Drag its top edge or the small bar to make it higher, and its left or right edge to make it narrower. Double-click an edge for the automatic size. Outside a raid, clicking a quest of another map opens that map.
 
 `Details` on a quest opens everything it needs: the steps, and each item with its picture, how many you have of how many (`1/2`), whether it must be found in raid, and what your stash screenshots show. The number on the `Tasks` tab is the number of quest lines with the chosen filter.
 
@@ -109,25 +119,29 @@ Take a Tarkov screenshot of your character screen (`GEAR`) outside a raid. The o
 - `End` as screenshot key also scrolls the stash to the bottom, so use another key such as `F12`.
 - 1440p and 4K are read best. At 1080p a few items can be missed.
 
-Tarkov's own files, memory and network are not used, only the screenshot.
+Only the screenshot is used for this, not Tarkov's memory or network.
 
 Keep your mouse outside the stash when you take the picture: the name that Tarkov shows under it hides other items. The item under the mouse is still counted by that name, and squares that could not be read are listed until you take that part again.
 
 ## Screenshots
 
-With `Del:ON`, new raid screenshots (the ones with coordinates in their name) are deleted after they are read. Screenshots taken in the menus, files that were there before, and all other files are left alone.
+With `Delete raid screenshots` on (under Settings), new raid screenshots (the ones with coordinates in their name) are deleted after they are read. Screenshots taken in the menus, files that were there before, and all other files are left alone.
 
 ## Controls
 
-The overlay has no keys of its own, so none can get in the way of the game. The only key is the screenshot key you set in Tarkov.
+The overlay has no keys of its own unless you pick one, so none can get in the way of the game. `Settings` > `Show / hide key` sets a key, such as `F11`, that shows and hides the map from inside the game; other programs do not get that key while the overlay runs. Tarkov's own screenshot key can be changed under `Settings` > `Screenshot key`.
 
 | Control | Action |
 |---|---|
-| **`PrintScreen`** | Drop live directional spawn pin & pop up Spawn/Extract Map on **Monitor 2** |
+| **Your screenshot key** | Drop live directional spawn pin & pop up Spawn/Extract Map on **Monitor 2** |
 | **Mouse wheel** or **`+` / `−`** | Zoom the map, up to 8x. The number between them returns to the whole map |
 | **Drag the map** | Move around while zoomed in. Drag the title in the top middle to move the window |
 | **`Me`** | Zoom to your last position, from any zoom level. This also happens by itself after each raid screenshot. Grey while your position is not known |
 | **Drag an edge or corner** | Resize the map window; the size is remembered. Double-click an edge for automatic size |
 | **`–`** | Minimize to the taskbar. A new screenshot or the taskbar brings it back |
 
-Right-click the gold **`₽`** icon in your system tray to switch **PvP / PvP Season / PvE**, adjust the **Yellow Highlight Threshold** (`15k / 20k / 25k / 30k ₽/slot`), toggle the Spawn Map, turn prices on or off, scan the mods of an inspected gun, change opacity, or exit.
+Everything else is under **`Settings`** in the top left of the map: item prices, gun prices, from which price a popup turns yellow, popup opacity, PvP / Season / PvE, deleting raid screenshots, refreshing prices and quitting.
+
+**Gun prices** (`Guns` in the top left, off by default): open a gun's Inspect window in Tarkov and hold the mouse still over it for a moment. The popup adds up Mechanic's price for the gun and every mod it can read. While this is on and the mouse rests, an area of up to 1400x920 px around it is read; it is never saved.
+
+The gold **`₽`** icon beside the clock only shows or hides the map (double-click) and closes the overlay.

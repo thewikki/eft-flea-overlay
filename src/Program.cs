@@ -24,7 +24,8 @@ namespace TarkovOverlay
             System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
             Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
 
-            bool showMap = args != null && Array.IndexOf(args, "--show-map") >= 0;
+            // A plain double-click opens the map; --show-map from older shortcuts still works
+            bool showMap = args == null || Array.IndexOf(args, "--tray") < 0;
 
             bool createdNew;
             using (Mutex mutex = new Mutex(true, "EFT_Flea_Cursor_Overlay_SingleInstance_v2", out createdNew))
@@ -32,7 +33,7 @@ namespace TarkovOverlay
                 if (!createdNew)
                 {
                     MessageBox.Show(
-                        "EFT Flea Cursor Overlay is already running.\n\nLook for the gold ₽ icon in your system tray.",
+                        "EFT Flea Cursor Overlay is already running.\n\nDouble-click the gold ₽ icon beside the clock to show the map.",
                         "EFT Flea Cursor Overlay",
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
