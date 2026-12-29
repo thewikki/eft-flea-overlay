@@ -67,6 +67,12 @@ namespace TarkovOverlay
             { "factory|Gate 2", NotOnWiki }
         };
 
+        // Only in the PvP season (patch 1.4.0.0); these go before the notes above
+        private static readonly Dictionary<string, string> SeasonNotes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "woods|Outskirts|pmc", "Needs a GPS navigator on you in the PvP season; Ragman sells it" }
+        };
+
         private static readonly Dictionary<string, string[]> SwitchNames = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
             { "customs|ZB-1013", new string[] { "ZB-013 Power Switch" } },
@@ -81,9 +87,10 @@ namespace TarkovOverlay
             { "the-lab|Sewage Conduit", new string[] { "Water Level Switch", "Sewage Conduit Pump Button" } }
         };
 
-        public static string NoteFor(string map, string name, string faction)
+        public static string NoteFor(string mode, string map, string name, string faction)
         {
             string note;
+            if (mode == GameModes.Season && SeasonNotes.TryGetValue(map + "|" + name + "|" + faction, out note)) return note;
             if (Notes.TryGetValue(map + "|" + name + "|" + faction, out note) || Notes.TryGetValue(map + "|" + name, out note)) return note;
             if (name.StartsWith("UN ", StringComparison.Ordinal) && name.EndsWith("V-Ex", StringComparison.Ordinal)) return "Costs 150 euros for each player in the PvP season, by tarkov.dev; it leaves once";
             if (name.IndexOf("V-Ex", StringComparison.OrdinalIgnoreCase) >= 0) return "Costs roubles for each player: 5,000 by the wiki, 20,000 by tarkov.dev, and your Scav karma changes it; 4 players at most, and it leaves once";
@@ -96,6 +103,7 @@ namespace TarkovOverlay
         public static string TagFor(string note)
         {
             if (note.IndexOf("roubles", StringComparison.OrdinalIgnoreCase) >= 0 || note.IndexOf("euros", StringComparison.OrdinalIgnoreCase) >= 0) return "MONEY";
+            if (note.IndexOf(" GPS", StringComparison.Ordinal) >= 0) return "GPS";
             if (note.IndexOf(" keycard", StringComparison.OrdinalIgnoreCase) >= 0) return "KEYCARD";
             if (note.IndexOf(" key", StringComparison.OrdinalIgnoreCase) >= 0) return "KEY";
             return "";
@@ -112,6 +120,7 @@ namespace TarkovOverlay
             get
             {
                 foreach (string k in Notes.Keys) yield return k;
+                foreach (string k in SeasonNotes.Keys) yield return k;
                 foreach (string k in SwitchNames.Keys) yield return k;
             }
         }

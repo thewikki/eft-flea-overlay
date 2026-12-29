@@ -490,7 +490,7 @@ namespace TarkovOverlay
                     }
 
                     AddKeys(md, m, itemsEn);
-                    AddSwitchesAndTransits(md, m, en);
+                    AddSwitchesAndTransits(mode, md, m, en);
                     AddLoot(md, m, lootNames);
 
                     result.Add(md);
@@ -595,7 +595,7 @@ namespace TarkovOverlay
             return a.Kind == b.Kind && dx * dx + dz * dz < 50.0 * 50.0;
         }
 
-        private static void AddSwitchesAndTransits(TarkovMapData md, Dictionary<string, object> map, Dictionary<string, string> en)
+        private static void AddSwitchesAndTransits(string mode, TarkovMapData md, Dictionary<string, object> map, Dictionary<string, string> en)
         {
             Dictionary<string, MapSwitch> switches = new Dictionary<string, MapSwitch>(StringComparer.OrdinalIgnoreCase);
             foreach (object raw in GetList(map, "switches"))
@@ -608,7 +608,7 @@ namespace TarkovOverlay
             }
             foreach (MapExtractPoint ex in md.Extracts)
             {
-                ex.Note = ExtractRules.NoteFor(md.NormalizedName, ex.Name, ex.Faction);
+                ex.Note = ExtractRules.NoteFor(mode, md.NormalizedName, ex.Name, ex.Faction);
                 foreach (string name in ExtractRules.SwitchesFor(md.NormalizedName, ex.Name))
                 {
                     MapSwitch sw;
