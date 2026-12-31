@@ -70,7 +70,8 @@ namespace TarkovOverlay
         // Only in the PvP season (patch 1.4.0.0); these go before the notes above
         private static readonly Dictionary<string, string> SeasonNotes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            { "woods|Outskirts|pmc", "Needs a GPS navigator on you in the PvP season; Ragman sells it" }
+            { "woods|Outskirts|pmc", "Needs a GPS navigator on you in the PvP season; Ragman sells it" },
+            { "shoreline|Tunnel|pmc", "Needs Intellect level 7 in the PvP season" }
         };
 
         private static readonly Dictionary<string, string[]> SwitchNames = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
@@ -104,6 +105,7 @@ namespace TarkovOverlay
         {
             if (note.IndexOf("roubles", StringComparison.OrdinalIgnoreCase) >= 0 || note.IndexOf("euros", StringComparison.OrdinalIgnoreCase) >= 0) return "MONEY";
             if (note.IndexOf(" GPS", StringComparison.Ordinal) >= 0) return "GPS";
+            if (note.IndexOf("Intellect level 7", StringComparison.Ordinal) >= 0) return "INTELLECT 7";
             if (note.IndexOf(" keycard", StringComparison.OrdinalIgnoreCase) >= 0) return "KEYCARD";
             if (note.IndexOf(" key", StringComparison.OrdinalIgnoreCase) >= 0) return "KEY";
             return "";
